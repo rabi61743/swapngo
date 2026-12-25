@@ -1,151 +1,136 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useAuth } from "@/context/AuthContext";
 
 export default function Home() {
   const { user } = useAuth();
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)]">
-      {/* Hero */}
-      <section className="max-w-5xl mx-auto px-5 pt-24 pb-20">
-        <div className="max-w-2xl">
-          <p className="text-sm font-medium text-[#e85d04] mb-4 tracking-wide uppercase">
-            Moving made circular
-          </p>
-          <h1 className="text-4xl sm:text-5xl font-bold text-stone-900 leading-[1.1] tracking-tight mb-5">
-            Don&apos;t throw it away.<br />
-            <span className="text-stone-400">Trade it forward.</span>
-          </h1>
-          <p className="text-lg text-stone-500 leading-relaxed mb-8 max-w-lg">
-            When you move out, your stuff earns credits. When you move in, those credits furnish your new place. No cash. No waste.
-          </p>
-
-          <div className="flex gap-3">
-            {user ? (
-              <>
-                <Link
-                  href="/items/new"
-                  className="px-6 py-2.5 text-sm font-medium text-white bg-[#e85d04] rounded-lg hover:bg-[#c44b03] transition-colors"
-                >
-                  List an item
-                </Link>
-                <Link
-                  href="/items"
-                  className="px-6 py-2.5 text-sm font-medium text-stone-700 bg-white border border-stone-200 rounded-lg hover:border-stone-300 hover:bg-stone-50 transition-colors"
-                >
-                  Browse
-                </Link>
-              </>
-            ) : (
-              <>
-                <Link
-                  href="/signup"
-                  className="px-6 py-2.5 text-sm font-medium text-white bg-[#e85d04] rounded-lg hover:bg-[#c44b03] transition-colors"
-                >
-                  Get started &mdash; it&apos;s free
-                </Link>
-                <Link
-                  href="/items"
-                  className="px-6 py-2.5 text-sm font-medium text-stone-700 bg-white border border-stone-200 rounded-lg hover:border-stone-300 hover:bg-stone-50 transition-colors"
-                >
-                  See what&apos;s listed
-                </Link>
-              </>
-            )}
+    <div className="pt-12">
+      {/* Hero — asymmetric, editorial */}
+      <section className="max-w-[1120px] mx-auto px-5 pt-20 pb-28">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+          <div className="lg:col-span-7">
+            <p className="text-[13px] text-[#d4552a] font-medium mb-5 tracking-wide">
+              for people who move
+            </p>
+            <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-[0.95] tracking-[-0.03em] text-[#1a1a1a] mb-6">
+              Your old stuff<br />
+              furnishes someone&apos;s<br />
+              <span className="text-[#c4b5a6]">new beginning.</span>
+            </h1>
+            <p className="text-[16px] leading-[1.7] text-[#8c8378] max-w-md mb-8">
+              Sell what you can&apos;t take with you. Earn credits. Use them to set up
+              your next place — anywhere in the country.
+            </p>
+            <div className="flex items-center gap-3">
+              <Link
+                href={user ? "/items/new" : "/signup"}
+                className="bg-[#1a1a1a] text-white text-[13px] font-medium px-5 py-2.5 rounded-full hover:bg-[#333] transition-colors"
+              >
+                {user ? "List an item" : "Start for free"}
+              </Link>
+              <Link
+                href="/items"
+                className="text-[13px] font-medium text-[#8c8378] hover:text-[#1a1a1a] transition-colors underline underline-offset-4 decoration-[#e0dbd5] hover:decoration-[#1a1a1a]"
+              >
+                Browse listings
+              </Link>
+            </div>
           </div>
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section className="border-t border-stone-200 bg-white">
-        <div className="max-w-5xl mx-auto px-5 py-20">
-          <p className="text-xs font-medium text-stone-400 uppercase tracking-widest mb-10">
-            How it works
-          </p>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
-            <div>
-              <div className="w-9 h-9 rounded-full bg-[#fff1e6] text-[#e85d04] flex items-center justify-center text-sm font-bold mb-4">1</div>
-              <h3 className="text-base font-semibold text-stone-900 mb-2">
-                List what you&apos;re leaving behind
-              </h3>
-              <p className="text-sm text-stone-500 leading-relaxed">
-                Snap a photo, pick a condition. We price it fairly based on what it is and how it looks.
-              </p>
-            </div>
-            <div>
-              <div className="w-9 h-9 rounded-full bg-[#fff1e6] text-[#e85d04] flex items-center justify-center text-sm font-bold mb-4">2</div>
-              <h3 className="text-base font-semibold text-stone-900 mb-2">
-                Credits hit your wallet instantly
-              </h3>
-              <p className="text-sm text-stone-500 leading-relaxed">
-                No waiting for a buyer. List it, earn credits, and start shopping at your new city right away.
-              </p>
-            </div>
-            <div>
-              <div className="w-9 h-9 rounded-full bg-[#fff1e6] text-[#e85d04] flex items-center justify-center text-sm font-bold mb-4">3</div>
-              <h3 className="text-base font-semibold text-stone-900 mb-2">
-                Furnish your new place for free
-              </h3>
-              <p className="text-sm text-stone-500 leading-relaxed">
-                Browse items near your new address. Use credits to claim what you need. Zero out-of-pocket.
-              </p>
+          <div className="lg:col-span-5 hidden lg:block">
+            <div className="relative aspect-[4/5] rounded-2xl overflow-hidden">
+              <Image
+                src="https://images.unsplash.com/photo-1558618666-fcd25c85f82e?w=600&h=750&fit=crop"
+                alt="Living room setup"
+                fill
+                className="object-cover"
+                sizes="400px"
+                priority
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#f5f0eb]/40 to-transparent" />
             </div>
           </div>
         </div>
       </section>
 
-      {/* Stats / social proof placeholder */}
-      <section className="border-t border-stone-200">
-        <div className="max-w-5xl mx-auto px-5 py-16">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-            <div>
-              <p className="text-2xl font-bold text-stone-900 tabular-nums">50</p>
-              <p className="text-xs text-stone-400 mt-1">Free credits on signup</p>
+      {/* Process — not 3 identical cards */}
+      <section className="bg-[#1a1a1a] grain">
+        <div className="max-w-[1120px] mx-auto px-5 py-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-16">
+            <div className="lg:col-span-4">
+              <p className="text-[11px] uppercase tracking-[0.2em] text-[#666] mb-6">How it works</p>
+              <h2 className="text-[28px] font-bold leading-[1.15] text-white tracking-tight">
+                Three steps,<br />zero hassle.
+              </h2>
             </div>
-            <div>
-              <p className="text-2xl font-bold text-stone-900">9</p>
-              <p className="text-xs text-stone-400 mt-1">Item categories</p>
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-stone-900">0</p>
-              <p className="text-xs text-stone-400 mt-1">Cash needed</p>
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-stone-900">&lt; 1 min</p>
-              <p className="text-xs text-stone-400 mt-1">To list an item</p>
+            <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-10">
+              <div>
+                <p className="text-[11px] text-[#666] font-mono mb-4">01</p>
+                <h3 className="text-[15px] font-semibold text-white mb-2">List it</h3>
+                <p className="text-[13px] leading-[1.7] text-[#777]">
+                  Snap photos, pick condition. We calculate a fair credit price automatically.
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-[#666] font-mono mb-4">02</p>
+                <h3 className="text-[15px] font-semibold text-white mb-2">Get credits</h3>
+                <p className="text-[13px] leading-[1.7] text-[#777]">
+                  Credits land in your wallet the moment you list. No waiting for a buyer first.
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-[#666] font-mono mb-4">03</p>
+                <h3 className="text-[15px] font-semibold text-white mb-2">Set up new</h3>
+                <p className="text-[13px] leading-[1.7] text-[#777]">
+                  Browse items near your new address. Spend credits. Move in furnished.
+                </p>
+              </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Proof strip */}
+      <section className="border-y border-[#e0dbd5]">
+        <div className="max-w-[1120px] mx-auto px-5 py-10 grid grid-cols-4 gap-6">
+          {[
+            ["50", "signup credits"],
+            ["9", "categories"],
+            ["$0", "out of pocket"],
+            ["< 60s", "to list"],
+          ].map(([val, label]) => (
+            <div key={label} className="text-center">
+              <p className="text-[22px] font-bold text-[#1a1a1a] tabular-nums">{val}</p>
+              <p className="text-[11px] text-[#8c8378] mt-0.5">{label}</p>
+            </div>
+          ))}
         </div>
       </section>
 
       {/* CTA */}
       {!user && (
-        <section className="border-t border-stone-200 bg-stone-900">
-          <div className="max-w-5xl mx-auto px-5 py-16 text-center">
-            <h2 className="text-2xl font-bold text-white mb-3">
-              Moving soon?
-            </h2>
-            <p className="text-stone-400 text-sm mb-6 max-w-md mx-auto">
-              Sign up now, get 50 credits free, and start listing before you pack the truck.
-            </p>
-            <Link
-              href="/signup"
-              className="inline-block px-6 py-2.5 text-sm font-medium text-stone-900 bg-white rounded-lg hover:bg-stone-100 transition-colors"
-            >
-              Create your account
-            </Link>
-          </div>
+        <section className="max-w-[1120px] mx-auto px-5 py-24 text-center">
+          <h2 className="text-[32px] font-bold tracking-tight text-[#1a1a1a] mb-3">Moving soon?</h2>
+          <p className="text-[14px] text-[#8c8378] mb-7 max-w-sm mx-auto leading-relaxed">
+            Create an account, get 50 credits free, and start listing before the boxes are packed.
+          </p>
+          <Link
+            href="/signup"
+            className="inline-block bg-[#d4552a] text-white text-[13px] font-medium px-6 py-2.5 rounded-full hover:bg-[#b8431f] transition-colors"
+          >
+            Get started
+          </Link>
         </section>
       )}
 
       {/* Footer */}
-      <footer className="border-t border-stone-200 bg-white">
-        <div className="max-w-5xl mx-auto px-5 py-6 flex items-center justify-between text-xs text-stone-400">
+      <footer className="border-t border-[#e0dbd5]">
+        <div className="max-w-[1120px] mx-auto px-5 py-5 flex justify-between text-[11px] text-[#b5aea6]">
           <span>&copy; 2026 swapngo</span>
-          <span>Built in the USA</span>
+          <span>Austin &middot; Denver &middot; Seattle &middot; everywhere</span>
         </div>
       </footer>
     </div>

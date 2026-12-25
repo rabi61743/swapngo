@@ -8,144 +8,109 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { getDisplayImage, isUploadedImage } from "@/lib/images";
 
-interface Item {
-  id: number;
-  title: string;
-  credits: number;
-  status: string;
-  category: string;
-  images: { id: number; url: string }[] | null;
-}
-
-interface Transaction {
-  id: number;
-  type: string;
-  amount: number;
-  balance: number;
-  note: string;
-  created_at: string;
-}
+interface Item { id: number; title: string; credits: number; status: string; category: string; images: { id: number; url: string }[] | null; }
+interface Transaction { id: number; type: string; amount: number; balance: number; note: string; created_at: string; }
 
 export default function DashboardPage() {
   const { user } = useAuth();
   const router = useRouter();
   const [myItems, setMyItems] = useState<Item[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [txns, setTxns] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!user) { router.push("/login"); return; }
     Promise.all([api.myItems(), api.transactions()])
-      .then(([items, txns]) => { setMyItems(items || []); setTransactions(txns || []); })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .then(([i, t]) => { setMyItems(i || []); setTxns(t || []); })
+      .catch(() => {}).finally(() => setLoading(false));
   }, [user, router]);
 
   if (!user) return null;
 
-  const earned = transactions.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0);
-  const spent = transactions.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
+  const earned = txns.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+  const spent = txns.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
+
+  const Thumb = ({ item }: { item: Item }) => {
+    const src = getDisplayImage(item.images, item.category, item.id);
+    if (isUploadedImage(src)) return <img src={src} alt="" className="absolute inset-0 w-full h-full object-cover" />;
+    return <Image src={src} alt="" fill className="object-cover" sizes="48px" />;
+  };
 
   return (
-    <div className="max-w-5xl mx-auto px-5 py-10">
-      <div className="mb-10">
-        <p className="text-sm text-stone-500 mb-1">Welcome back,</p>
-        <h1 className="text-2xl font-bold text-stone-900">{user.name}</h1>
+    <div className="pt-12 max-w-[1120px] mx-auto px-5 py-10">
+      <div className="flex items-end justify-between mb-10">
+        <div>
+          <p className="text-[13px] text-[#8c8378]">Welcome back</p>
+          <h1 className="text-[28px] font-bold text-[#1a1a1a] tracking-tight">{user.name}</h1>
+        </div>
+        <Link href="/items/new" className="bg-[#1a1a1a] text-white text-[13px] font-medium px-4 py-2 rounded-full hover:bg-[#333] transition-colors">
+          + Sell item
+        </Link>
       </div>
 
-      <div className="grid grid-cols-3 gap-4 mb-10">
-        <div className="bg-white border border-stone-200 rounded-xl p-5">
-          <p className="text-xs text-stone-400 mb-1">Balance</p>
-          <p className="text-2xl font-bold text-[#e85d04] tabular-nums">{user.credits.toFixed(0)} <span className="text-sm font-normal">cr</span></p>
+      {/* Stats — horizontal, not 3 identical cards */}
+      <div className="flex gap-10 mb-12 pb-8 border-b border-[#e0dbd5]">
+        <div>
+          <p className="text-[11px] text-[#8c8378] mb-0.5">Balance</p>
+          <p className="text-[28px] font-bold text-[#d4552a] tabular-nums leading-none">{user.credits.toFixed(0)}</p>
         </div>
-        <div className="bg-white border border-stone-200 rounded-xl p-5">
-          <p className="text-xs text-stone-400 mb-1">Earned</p>
-          <p className="text-2xl font-bold text-emerald-600 tabular-nums">{earned.toFixed(0)} <span className="text-sm font-normal">cr</span></p>
+        <div>
+          <p className="text-[11px] text-[#8c8378] mb-0.5">Earned</p>
+          <p className="text-[28px] font-bold text-[#1a1a1a] tabular-nums leading-none">{earned.toFixed(0)}</p>
         </div>
-        <div className="bg-white border border-stone-200 rounded-xl p-5">
-          <p className="text-xs text-stone-400 mb-1">Spent</p>
-          <p className="text-2xl font-bold text-stone-700 tabular-nums">{spent.toFixed(0)} <span className="text-sm font-normal">cr</span></p>
+        <div>
+          <p className="text-[11px] text-[#8c8378] mb-0.5">Spent</p>
+          <p className="text-[28px] font-bold text-[#1a1a1a] tabular-nums leading-none">{spent.toFixed(0)}</p>
         </div>
       </div>
 
       {loading ? (
-        <div className="text-center py-16 text-sm text-stone-400">Loading...</div>
+        <div className="py-16 text-[13px] text-[#8c8378]">Loading...</div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
-          <div className="lg:col-span-3">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-semibold text-stone-900">Your items</h2>
-              <Link href="/items/new" className="text-xs text-[#e85d04] hover:underline font-medium">
-                + List new
-              </Link>
-            </div>
-
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+          {/* Items */}
+          <div className="lg:col-span-7">
+            <p className="text-[11px] uppercase tracking-[0.15em] text-[#8c8378] mb-4">Your listings</p>
             {myItems.length === 0 ? (
-              <div className="bg-white border border-stone-200 border-dashed rounded-xl p-10 text-center">
-                <p className="text-sm text-stone-400 mb-2">No items listed yet</p>
-                <Link href="/items/new" className="text-xs text-[#e85d04] hover:underline font-medium">
-                  List your first item
-                </Link>
+              <div className="border border-dashed border-[#e0dbd5] rounded-xl py-12 text-center">
+                <p className="text-[13px] text-[#8c8378]">Nothing listed yet</p>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {myItems.map((item) => (
-                  <Link
-                    key={item.id}
-                    href={`/items/${item.id}`}
-                    className="flex items-center gap-3 bg-white border border-stone-200 rounded-lg p-2.5 pr-4 hover:border-stone-300 transition-colors"
-                  >
-                    <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-stone-100 shrink-0">
-                      {isUploadedImage(getDisplayImage(item.images, item.category, item.id)) ? (
-                        <img
-                          src={getDisplayImage(item.images, item.category, item.id)}
-                          alt={item.title}
-                          className="absolute inset-0 w-full h-full object-cover"
-                        />
-                      ) : (
-                        <Image
-                          src={getDisplayImage(item.images, item.category, item.id)}
-                          alt={item.title}
-                          fill
-                          className="object-cover"
-                          sizes="56px"
-                        />
-                      )}
+                  <Link key={item.id} href={`/items/${item.id}`}
+                    className="flex items-center gap-3 py-2.5 px-3 -mx-3 rounded-lg hover:bg-white transition-colors">
+                    <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-[#ebe6e0] shrink-0"><Thumb item={item} /></div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13px] font-medium text-[#1a1a1a] truncate">{item.title}</p>
+                      <p className="text-[11px] text-[#8c8378]">{item.category}</p>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-stone-800 truncate">{item.title}</p>
-                      <p className="text-xs text-stone-400">{item.category}</p>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="text-sm font-medium text-[#e85d04] tabular-nums">{item.credits} cr</span>
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                        item.status === "available" ? "bg-emerald-50 text-emerald-600" : "bg-stone-100 text-stone-400"
-                      }`}>
-                        {item.status}
-                      </span>
-                    </div>
+                    <span className="text-[13px] font-semibold text-[#d4552a] tabular-nums">{item.credits}</span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full ${item.status === "available" ? "bg-emerald-50 text-emerald-600" : "bg-[#ebe6e0] text-[#8c8378]"}`}>
+                      {item.status}
+                    </span>
                   </Link>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="lg:col-span-2">
-            <h2 className="text-sm font-semibold text-stone-900 mb-4">Activity</h2>
-
-            {transactions.length === 0 ? (
-              <div className="bg-white border border-stone-200 border-dashed rounded-xl p-10 text-center">
-                <p className="text-sm text-stone-400">No activity yet</p>
+          {/* Activity */}
+          <div className="lg:col-span-5">
+            <p className="text-[11px] uppercase tracking-[0.15em] text-[#8c8378] mb-4">Activity</p>
+            {txns.length === 0 ? (
+              <div className="border border-dashed border-[#e0dbd5] rounded-xl py-12 text-center">
+                <p className="text-[13px] text-[#8c8378]">No activity</p>
               </div>
             ) : (
-              <div className="space-y-1">
-                {transactions.slice(0, 10).map((tx) => (
-                  <div key={tx.id} className="flex items-center justify-between py-2.5 border-b border-stone-100 last:border-0">
+              <div className="space-y-0">
+                {txns.slice(0, 12).map((tx) => (
+                  <div key={tx.id} className="flex justify-between py-2.5 border-b border-[#ebe6e0] last:border-0">
                     <div className="min-w-0">
-                      <p className="text-sm text-stone-700 truncate">{tx.note}</p>
-                      <p className="text-[10px] text-stone-300">{new Date(tx.created_at).toLocaleDateString()}</p>
+                      <p className="text-[13px] text-[#1a1a1a] truncate">{tx.note}</p>
+                      <p className="text-[10px] text-[#c4b5a6]">{new Date(tx.created_at).toLocaleDateString()}</p>
                     </div>
-                    <span className={`text-sm font-medium tabular-nums shrink-0 ml-3 ${tx.amount > 0 ? "text-emerald-600" : "text-stone-500"}`}>
+                    <span className={`text-[13px] font-medium tabular-nums shrink-0 ml-4 ${tx.amount > 0 ? "text-emerald-600" : "text-[#8c8378]"}`}>
                       {tx.amount > 0 ? "+" : ""}{tx.amount}
                     </span>
                   </div>
