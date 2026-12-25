@@ -39,23 +39,23 @@ func main() {
 	api.Post("/auth/signup", auth.Signup)
 	api.Post("/auth/login", auth.Login)
 
-	// Protected routes
-	protected := api.Group("", middleware.AuthRequired(cfg))
-	protected.Get("/auth/me", auth.Me)
-
-	// Item routes
+	// Public item routes
 	items := handlers.NewItemHandler(cfg)
 	api.Get("/items", items.List)
 	api.Get("/items/:id", items.Get)
-	protected.Post("/items", items.Create)
-	protected.Post("/items/:id/buy", items.Buy)
-	protected.Get("/my/items", items.MyItems)
 
-	// Credit routes
+	// Public credit estimate
 	credits := handlers.NewCreditHandler(cfg)
-	protected.Get("/credits/balance", credits.Balance)
-	protected.Get("/credits/transactions", credits.Transactions)
 	api.Get("/credits/estimate", credits.Estimate)
+
+	// Protected routes
+	authMw := middleware.AuthRequired(cfg)
+	api.Get("/auth/me", authMw, auth.Me)
+	api.Post("/items", authMw, items.Create)
+	api.Post("/items/:id/buy", authMw, items.Buy)
+	api.Get("/my/items", authMw, items.MyItems)
+	api.Get("/credits/balance", authMw, credits.Balance)
+	api.Get("/credits/transactions", authMw, credits.Transactions)
 
 	log.Printf("SwapNGo API starting on port %s", cfg.Port)
 	log.Fatal(app.Listen(":" + cfg.Port))

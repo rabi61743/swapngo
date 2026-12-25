@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { getItemImage } from "@/lib/images";
 
 interface Item {
   id: number;
@@ -31,81 +33,85 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user) {
-      router.push("/login");
-      return;
-    }
+    if (!user) { router.push("/login"); return; }
     Promise.all([api.myItems(), api.transactions()])
-      .then(([items, txns]) => {
-        setMyItems(items || []);
-        setTransactions(txns || []);
-      })
+      .then(([items, txns]) => { setMyItems(items || []); setTransactions(txns || []); })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [user, router]);
 
   if (!user) return null;
 
+  const earned = transactions.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+  const spent = transactions.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
+
   return (
-    <div className="max-w-6xl mx-auto px-6 py-10">
-      <div className="flex justify-between items-center mb-8">
-        <div>
-          <h1 className="text-3xl font-bold">Welcome, {user.name}</h1>
-          <p className="text-gray-600">Manage your items and credits</p>
+    <div className="max-w-5xl mx-auto px-5 py-10">
+      <div className="mb-10">
+        <p className="text-sm text-stone-500 mb-1">Welcome back,</p>
+        <h1 className="text-2xl font-bold text-stone-900">{user.name}</h1>
+      </div>
+
+      <div className="grid grid-cols-3 gap-4 mb-10">
+        <div className="bg-white border border-stone-200 rounded-xl p-5">
+          <p className="text-xs text-stone-400 mb-1">Balance</p>
+          <p className="text-2xl font-bold text-[#e85d04] tabular-nums">{user.credits.toFixed(0)} <span className="text-sm font-normal">cr</span></p>
         </div>
-        <div className="bg-green-100 text-green-700 px-6 py-3 rounded-xl text-center">
-          <p className="text-3xl font-bold">{user.credits.toFixed(0)}</p>
-          <p className="text-sm">Credits</p>
+        <div className="bg-white border border-stone-200 rounded-xl p-5">
+          <p className="text-xs text-stone-400 mb-1">Earned</p>
+          <p className="text-2xl font-bold text-emerald-600 tabular-nums">{earned.toFixed(0)} <span className="text-sm font-normal">cr</span></p>
+        </div>
+        <div className="bg-white border border-stone-200 rounded-xl p-5">
+          <p className="text-xs text-stone-400 mb-1">Spent</p>
+          <p className="text-2xl font-bold text-stone-700 tabular-nums">{spent.toFixed(0)} <span className="text-sm font-normal">cr</span></p>
         </div>
       </div>
 
       {loading ? (
-        <p className="text-gray-500">Loading...</p>
+        <div className="text-center py-16 text-sm text-stone-400">Loading...</div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <div>
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-semibold">My Items</h2>
-              <Link
-                href="/items/new"
-                className="text-green-600 hover:underline text-sm"
-              >
-                + List new item
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+          <div className="lg:col-span-3">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-semibold text-stone-900">Your items</h2>
+              <Link href="/items/new" className="text-xs text-[#e85d04] hover:underline font-medium">
+                + List new
               </Link>
             </div>
+
             {myItems.length === 0 ? (
-              <div className="border border-gray-200 rounded-xl p-8 text-center text-gray-500">
-                <p>No items listed yet.</p>
-                <Link
-                  href="/items/new"
-                  className="text-green-600 hover:underline"
-                >
+              <div className="bg-white border border-stone-200 border-dashed rounded-xl p-10 text-center">
+                <p className="text-sm text-stone-400 mb-2">No items listed yet</p>
+                <Link href="/items/new" className="text-xs text-[#e85d04] hover:underline font-medium">
                   List your first item
                 </Link>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {myItems.map((item) => (
                   <Link
                     key={item.id}
                     href={`/items/${item.id}`}
-                    className="border border-gray-200 rounded-lg p-4 flex justify-between items-center hover:bg-gray-50 block"
+                    className="flex items-center gap-3 bg-white border border-stone-200 rounded-lg p-2.5 pr-4 hover:border-stone-300 transition-colors"
                   >
-                    <div>
-                      <p className="font-medium">{item.title}</p>
-                      <p className="text-sm text-gray-500">{item.category}</p>
+                    <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-stone-100 shrink-0">
+                      <Image
+                        src={getItemImage(item.category, item.id)}
+                        alt={item.title}
+                        fill
+                        className="object-cover"
+                        sizes="56px"
+                      />
                     </div>
-                    <div className="text-right">
-                      <p className="text-green-600 font-medium">
-                        {item.credits} credits
-                      </p>
-                      <span
-                        className={`text-xs px-2 py-0.5 rounded ${
-                          item.status === "available"
-                            ? "bg-green-100 text-green-700"
-                            : "bg-gray-100 text-gray-700"
-                        }`}
-                      >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-stone-800 truncate">{item.title}</p>
+                      <p className="text-xs text-stone-400">{item.category}</p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="text-sm font-medium text-[#e85d04] tabular-nums">{item.credits} cr</span>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                        item.status === "available" ? "bg-emerald-50 text-emerald-600" : "bg-stone-100 text-stone-400"
+                      }`}>
                         {item.status}
                       </span>
                     </div>
@@ -115,32 +121,23 @@ export default function DashboardPage() {
             )}
           </div>
 
-          <div>
-            <h2 className="text-xl font-semibold mb-4">Recent Transactions</h2>
+          <div className="lg:col-span-2">
+            <h2 className="text-sm font-semibold text-stone-900 mb-4">Activity</h2>
+
             {transactions.length === 0 ? (
-              <div className="border border-gray-200 rounded-xl p-8 text-center text-gray-500">
-                No transactions yet.
+              <div className="bg-white border border-stone-200 border-dashed rounded-xl p-10 text-center">
+                <p className="text-sm text-stone-400">No activity yet</p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-1">
                 {transactions.slice(0, 10).map((tx) => (
-                  <div
-                    key={tx.id}
-                    className="border border-gray-200 rounded-lg p-4 flex justify-between items-center"
-                  >
-                    <div>
-                      <p className="text-sm font-medium">{tx.note}</p>
-                      <p className="text-xs text-gray-500">
-                        {new Date(tx.created_at).toLocaleDateString()}
-                      </p>
+                  <div key={tx.id} className="flex items-center justify-between py-2.5 border-b border-stone-100 last:border-0">
+                    <div className="min-w-0">
+                      <p className="text-sm text-stone-700 truncate">{tx.note}</p>
+                      <p className="text-[10px] text-stone-300">{new Date(tx.created_at).toLocaleDateString()}</p>
                     </div>
-                    <span
-                      className={`font-medium ${
-                        tx.amount > 0 ? "text-green-600" : "text-red-600"
-                      }`}
-                    >
-                      {tx.amount > 0 ? "+" : ""}
-                      {tx.amount} credits
+                    <span className={`text-sm font-medium tabular-nums shrink-0 ml-3 ${tx.amount > 0 ? "text-emerald-600" : "text-stone-500"}`}>
+                      {tx.amount > 0 ? "+" : ""}{tx.amount}
                     </span>
                   </div>
                 ))}

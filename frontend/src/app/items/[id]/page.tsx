@@ -1,9 +1,11 @@
 "use client";
 
 import { Suspense, useState, useEffect } from "react";
+import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { getItemImage } from "@/lib/images";
 
 interface Item {
   id: number;
@@ -31,18 +33,11 @@ function ItemDetail() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    api
-      .getItem(id as string)
-      .then(setItem)
-      .catch(() => setItem(null))
-      .finally(() => setLoading(false));
+    api.getItem(id as string).then(setItem).catch(() => setItem(null)).finally(() => setLoading(false));
   }, [id]);
 
   const handleBuy = async () => {
-    if (!user) {
-      router.push("/login");
-      return;
-    }
+    if (!user) { router.push("/login"); return; }
     setBuying(true);
     setMessage("");
     try {
@@ -57,80 +52,107 @@ function ItemDetail() {
     }
   };
 
-  if (loading) return <p className="p-10 text-gray-500">Loading...</p>;
-  if (!item) return <p className="p-10 text-gray-500">Item not found.</p>;
+  if (loading) return <div className="max-w-3xl mx-auto px-5 py-20 text-sm text-stone-400">Loading...</div>;
+  if (!item) return <div className="max-w-3xl mx-auto px-5 py-20 text-sm text-stone-400">Item not found.</div>;
 
   return (
-    <div className="max-w-3xl mx-auto px-6 py-10">
-      <div className="border border-gray-200 rounded-xl p-8">
-        <div className="flex justify-between items-start mb-4">
-          <h1 className="text-3xl font-bold">{item.title}</h1>
-          <span className="bg-green-100 text-green-700 px-4 py-2 rounded-lg text-xl font-bold">
-            {item.credits} credits
-          </span>
-        </div>
+    <div className="max-w-3xl mx-auto px-5 py-10">
+      <button onClick={() => router.back()} className="text-xs text-stone-400 hover:text-stone-600 mb-6 flex items-center gap-1">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 4L6 8l4 4"/></svg>
+        Back
+      </button>
 
-        <div className="flex gap-2 mb-4">
-          <span className="bg-gray-100 px-3 py-1 rounded text-sm">
-            {item.category}
-          </span>
-          <span className="bg-gray-100 px-3 py-1 rounded text-sm">
-            {item.condition.replace("_", " ")}
-          </span>
-          <span
-            className={`px-3 py-1 rounded text-sm ${
-              item.status === "available"
-                ? "bg-green-100 text-green-700"
-                : "bg-red-100 text-red-700"
-            }`}
-          >
-            {item.status}
-          </span>
-        </div>
-
-        {item.description && (
-          <p className="text-gray-700 mb-6">{item.description}</p>
-        )}
-
-        <div className="bg-gray-50 rounded-lg p-4 mb-6">
-          <p className="text-sm text-gray-600">
-            <strong>Location:</strong> {item.city}, {item.state} {item.zip_code}
-          </p>
-          <p className="text-sm text-gray-600">
-            <strong>Seller:</strong> {item.seller?.name}
-          </p>
-          <p className="text-sm text-gray-600">
-            <strong>Listed:</strong>{" "}
-            {new Date(item.created_at).toLocaleDateString()}
-          </p>
-        </div>
-
-        {message && (
-          <div className="bg-blue-50 text-blue-700 p-3 rounded-lg mb-4 text-sm">
-            {message}
+      <div className="bg-white border border-stone-200 rounded-xl overflow-hidden">
+        {/* Item image */}
+        <div className="relative h-64 sm:h-80 bg-stone-100">
+          <Image
+            src={getItemImage(item.category, item.id)}
+            alt={item.title}
+            fill
+            className="object-cover"
+            sizes="(max-width: 768px) 100vw, 768px"
+            priority
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
+          <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between">
+            <div>
+              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${item.status === "available" ? "bg-emerald-500 text-white" : "bg-white/80 text-stone-600"}`}>
+                {item.status}
+              </span>
+            </div>
+            <div className="bg-white/90 backdrop-blur-sm px-4 py-2 rounded-xl">
+              <p className="text-xl font-bold text-[#e85d04] tabular-nums">{item.credits} <span className="text-sm font-normal">credits</span></p>
+            </div>
           </div>
-        )}
+        </div>
 
-        {item.status === "available" &&
-          user &&
-          user.id !== item.seller_id && (
+        <div className="p-6 sm:p-8">
+          <h1 className="text-xl font-bold text-stone-900 mb-2">{item.title}</h1>
+          <div className="flex gap-1.5 mb-5">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-500">{item.category}</span>
+            <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-500">{item.condition.replace("_", " ")}</span>
+          </div>
+
+          {item.description && (
+            <p className="text-sm text-stone-600 leading-relaxed mb-6">{item.description}</p>
+          )}
+
+          <div className="grid grid-cols-3 gap-4 py-5 border-y border-stone-100 mb-6">
+            <div>
+              <p className="text-xs text-stone-400 mb-0.5">Location</p>
+              <p className="text-sm font-medium text-stone-700">{item.city}, {item.state}</p>
+            </div>
+            <div>
+              <p className="text-xs text-stone-400 mb-0.5">Zip</p>
+              <p className="text-sm font-medium text-stone-700">{item.zip_code}</p>
+            </div>
+            <div>
+              <p className="text-xs text-stone-400 mb-0.5">Listed</p>
+              <p className="text-sm font-medium text-stone-700">{new Date(item.created_at).toLocaleDateString()}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-8 h-8 rounded-full bg-stone-200 flex items-center justify-center text-xs font-bold text-stone-500">
+              {item.seller?.name?.charAt(0)?.toUpperCase()}
+            </div>
+            <div>
+              <p className="text-sm font-medium text-stone-800">{item.seller?.name}</p>
+              <p className="text-xs text-stone-400">Seller</p>
+            </div>
+          </div>
+
+          {message && (
+            <div className="bg-blue-50 text-blue-700 px-4 py-2.5 rounded-lg mb-4 text-sm border border-blue-100">
+              {message}
+            </div>
+          )}
+
+          {item.status === "available" && user && user.id !== item.seller_id && (
             <button
               onClick={handleBuy}
               disabled={buying}
-              className="w-full bg-green-600 text-white py-3 rounded-lg font-medium hover:bg-green-700 disabled:opacity-50"
+              className="w-full bg-[#e85d04] text-white py-2.5 rounded-lg text-sm font-medium hover:bg-[#c44b03] disabled:opacity-50 transition-colors"
             >
               {buying ? "Processing..." : `Buy for ${item.credits} credits`}
             </button>
           )}
 
-        {!user && item.status === "available" && (
-          <button
-            onClick={() => router.push("/login")}
-            className="w-full bg-green-600 text-white py-3 rounded-lg font-medium hover:bg-green-700"
-          >
-            Log in to buy
-          </button>
-        )}
+          {!user && item.status === "available" && (
+            <button
+              onClick={() => router.push("/login")}
+              className="w-full bg-[#e85d04] text-white py-2.5 rounded-lg text-sm font-medium hover:bg-[#c44b03] transition-colors"
+            >
+              Log in to buy
+            </button>
+          )}
+
+          {item.status === "sold" && (
+            <div className="w-full text-center py-2.5 rounded-lg text-sm font-medium bg-stone-100 text-stone-400">
+              Sold
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -138,7 +160,7 @@ function ItemDetail() {
 
 export default function ItemDetailPage() {
   return (
-    <Suspense fallback={<p className="p-10 text-gray-500">Loading...</p>}>
+    <Suspense fallback={<div className="max-w-3xl mx-auto px-5 py-20 text-sm text-stone-400">Loading...</div>}>
       <ItemDetail />
     </Suspense>
   );
