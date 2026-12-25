@@ -2,10 +2,67 @@
 
 import { Suspense, useState, useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { getDisplayImage, isUploadedImage } from "@/lib/images";
+
+const mockReviews = [
+  { id: 1, user: "Emma W.", rating: 5, text: "Exactly as described. Quick pickup, great seller!", date: "Dec 20" },
+  { id: 2, user: "Mike C.", rating: 4, text: "Good condition. Took a bit to arrange timing but worth it.", date: "Dec 15" },
+  { id: 3, user: "Sarah J.", rating: 5, text: "Amazing deal. Saved me hundreds compared to buying new.", date: "Dec 10" },
+];
+
+function Stars({ rating }: { rating: number }) {
+  return (
+    <div className="flex gap-0.5">
+      {[1, 2, 3, 4, 5].map(i => (
+        <svg key={i} width="12" height="12" viewBox="0 0 16 16" fill={i <= rating ? "#d4552a" : "#e0dbd5"}>
+          <path d="M8 1l2.2 4.5L15 6.3l-3.5 3.4.8 4.9L8 12.3 3.7 14.6l.8-4.9L1 6.3l4.8-.8L8 1z"/>
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+function ShareButton({ title, url }: { title: string; url: string }) {
+  const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  const copy = () => {
+    navigator.clipboard.writeText(url);
+    setCopied(true);
+    setTimeout(() => { setCopied(false); setOpen(false); }, 1500);
+  };
+
+  return (
+    <div className="relative">
+      <button onClick={() => setOpen(!open)} className="text-[#8c8378] hover:text-[#1a1a1a] transition-colors p-1.5">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M6 9.5l4-3M4.5 6.5a2 2 0 110-4 2 2 0 010 4zM11.5 11a2 2 0 110-4 2 2 0 010 4zM4.5 13.5a2 2 0 110-4 2 2 0 010 4z"/>
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-1 bg-white border border-[#e0dbd5] rounded-lg shadow-sm py-1.5 w-44 z-10">
+          <button onClick={copy} className="w-full text-left px-3 py-1.5 text-[12px] text-[#1a1a1a] hover:bg-[#f5f0eb] transition-colors">
+            {copied ? "Link copied!" : "Copy link"}
+          </button>
+          <a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`}
+            target="_blank" rel="noopener noreferrer"
+            className="block px-3 py-1.5 text-[12px] text-[#1a1a1a] hover:bg-[#f5f0eb] transition-colors">
+            Share on X
+          </a>
+          <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`}
+            target="_blank" rel="noopener noreferrer"
+            className="block px-3 py-1.5 text-[12px] text-[#1a1a1a] hover:bg-[#f5f0eb] transition-colors">
+            Share on Facebook
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface Item {
   id: number;
@@ -94,7 +151,10 @@ function ItemDetail() {
         {/* Details */}
         <div className="sm:col-span-5">
           <div className="sticky top-20">
-            <p className="text-[11px] text-[#8c8378] uppercase tracking-widest mb-2">{item.category} &middot; {item.condition.replace("_", " ")}</p>
+            <div className="flex items-start justify-between mb-2">
+              <p className="text-[11px] text-[#8c8378] uppercase tracking-widest">{item.category} &middot; {item.condition.replace("_", " ")}</p>
+              <ShareButton title={`${item.title} on SwapNGo`} url={typeof window !== "undefined" ? window.location.href : ""} />
+            </div>
             <h1 className="text-[22px] font-bold text-[#1a1a1a] tracking-tight leading-tight mb-3">{item.title}</h1>
 
             <p className="text-[32px] font-bold text-[#d4552a] tabular-nums mb-1">{item.credits}</p>
@@ -135,7 +195,42 @@ function ItemDetail() {
                 Log in to buy
               </button>
             )}
+
+            {user && user.id !== item.seller_id && (
+              <Link href="/messages/1"
+                className="block text-center w-full border border-[#e0dbd5] text-[#1a1a1a] py-3 rounded-xl text-[14px] font-medium hover:bg-white transition-colors mt-2">
+                Message Seller
+              </Link>
+            )}
           </div>
+        </div>
+      </div>
+
+      {/* Reviews */}
+      <div className="mt-12 border-t border-[#e0dbd5] pt-8">
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <h2 className="text-[16px] font-semibold text-[#1a1a1a]">Seller Reviews</h2>
+            <div className="flex items-center gap-2 mt-1">
+              <Stars rating={5} />
+              <span className="text-[12px] text-[#8c8378]">4.7 avg &middot; {mockReviews.length} reviews</span>
+            </div>
+          </div>
+        </div>
+        <div className="space-y-4">
+          {mockReviews.map((r) => (
+            <div key={r.id} className="bg-white border border-[#e0dbd5] rounded-lg p-4">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-full bg-[#ebe6e0] flex items-center justify-center text-[10px] font-bold text-[#8c8378]">{r.user[0]}</div>
+                  <span className="text-[13px] font-medium text-[#1a1a1a]">{r.user}</span>
+                </div>
+                <span className="text-[11px] text-[#c4b5a6]">{r.date}</span>
+              </div>
+              <Stars rating={r.rating} />
+              <p className="text-[13px] text-[#8c8378] mt-2 leading-relaxed">{r.text}</p>
+            </div>
+          ))}
         </div>
       </div>
     </div>

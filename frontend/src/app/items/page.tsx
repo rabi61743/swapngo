@@ -25,11 +25,23 @@ const categories = [
   "kitchenware", "books", "sports", "decor", "other",
 ];
 
+const mockPins = [
+  { id: 1, label: "Austin, TX", items: 8, x: 38, y: 68 },
+  { id: 2, label: "Denver, CO", items: 5, x: 32, y: 42 },
+  { id: 3, label: "Seattle, WA", items: 4, x: 12, y: 18 },
+  { id: 4, label: "Portland, OR", items: 3, x: 12, y: 25 },
+  { id: 5, label: "San Francisco, CA", items: 6, x: 8, y: 45 },
+  { id: 6, label: "Phoenix, AZ", items: 2, x: 22, y: 60 },
+  { id: 7, label: "New York, NY", items: 7, x: 82, y: 30 },
+  { id: 8, label: "Chicago, IL", items: 4, x: 62, y: 32 },
+];
+
 export default function ItemsPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
   const [city, setCity] = useState("");
   const [category, setCategory] = useState("");
+  const [view, setView] = useState<"grid" | "map">("grid");
 
   const fetchItems = async () => {
     setLoading(true);
@@ -80,7 +92,39 @@ export default function ItemsPage() {
               Go
             </button>
           </form>
+          <div className="flex border border-[#e0dbd5] rounded-lg overflow-hidden ml-2">
+            <button onClick={() => setView("grid")} className={`px-3 py-1.5 text-[12px] transition-colors ${view === "grid" ? "bg-[#1a1a1a] text-white" : "bg-white text-[#8c8378] hover:text-[#1a1a1a]"}`}>
+              Grid
+            </button>
+            <button onClick={() => setView("map")} className={`px-3 py-1.5 text-[12px] transition-colors ${view === "map" ? "bg-[#1a1a1a] text-white" : "bg-white text-[#8c8378] hover:text-[#1a1a1a]"}`}>
+              Map
+            </button>
+          </div>
         </div>
+
+        {view === "map" && (
+          <div className="bg-white border border-[#e0dbd5] rounded-xl p-6 mb-8 relative overflow-hidden" style={{ height: 400 }}>
+            <div className="absolute inset-6 bg-[#f5f0eb] rounded-lg">
+              {/* Simple US outline approximation */}
+              <svg viewBox="0 0 100 80" className="w-full h-full opacity-20" fill="none" stroke="#c4b5a6" strokeWidth="0.5">
+                <path d="M5 20 C15 10 30 8 50 12 C65 8 80 15 90 22 C95 30 92 45 88 55 C80 65 65 70 50 68 C35 72 20 65 12 55 C5 45 3 30 5 20Z" />
+              </svg>
+              {mockPins.map((pin) => (
+                <button key={pin.id}
+                  onClick={() => { setCity(pin.label.split(",")[0]); fetchItems(); setView("grid"); }}
+                  className="absolute group"
+                  style={{ left: `${pin.x}%`, top: `${pin.y}%`, transform: "translate(-50%, -50%)" }}>
+                  <div className="w-3 h-3 bg-[#d4552a] rounded-full ring-4 ring-[#d4552a]/20 group-hover:ring-[#d4552a]/40 transition-all" />
+                  <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-[#1a1a1a] text-white text-[11px] px-2.5 py-1.5 rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                    <p className="font-medium">{pin.label}</p>
+                    <p className="text-white/60">{pin.items} items</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+            <p className="absolute bottom-3 right-6 text-[10px] text-[#c4b5a6]">Click a pin to browse that city</p>
+          </div>
+        )}
 
         {!loading && items.length === 0 ? (
           <div className="py-24 text-center">

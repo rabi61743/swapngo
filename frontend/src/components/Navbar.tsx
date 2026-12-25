@@ -21,6 +21,10 @@ export default function Navbar() {
             <>
               <Link href="/items/new" className="text-[#8c8378] hover:text-[#1a1a1a] transition-colors">Sell</Link>
               <Link href="/dashboard" className="text-[#8c8378] hover:text-[#1a1a1a] transition-colors">Dashboard</Link>
+              <Link href="/messages" className="text-[#8c8378] hover:text-[#1a1a1a] transition-colors relative">
+                Messages
+                <span className="absolute -top-1 -right-2.5 w-2 h-2 bg-[#d4552a] rounded-full" />
+              </Link>
               <span className="text-[#d4552a] font-semibold tabular-nums">{user.credits.toFixed(0)} cr</span>
               <button onClick={logout} className="text-[#8c8378] hover:text-[#d4552a] transition-colors">Log out</button>
             </>
@@ -50,6 +54,9 @@ export default function Navbar() {
             <>
               <Link href="/items/new" onClick={() => setOpen(false)} className="block text-[#1a1a1a]">Sell</Link>
               <Link href="/dashboard" onClick={() => setOpen(false)} className="block text-[#1a1a1a]">Dashboard</Link>
+              <Link href="/messages" onClick={() => setOpen(false)} className="block text-[#1a1a1a]">Messages</Link>
+              <Link href="/referrals" onClick={() => setOpen(false)} className="block text-[#1a1a1a]">Referrals</Link>
+              <Link href="/checklist" onClick={() => setOpen(false)} className="block text-[#1a1a1a]">Checklist</Link>
               <button onClick={() => { logout(); setOpen(false); }} className="block text-[#d4552a]">Log out</button>
             </>
           ) : (
