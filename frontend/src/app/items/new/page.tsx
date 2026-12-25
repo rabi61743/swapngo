@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import ImageUpload from "@/components/ImageUpload";
 
 const categories = [
   "furniture", "electronics", "appliances", "clothing",
@@ -25,8 +26,10 @@ export default function NewItemPage() {
     title: "", description: "", category: "furniture", condition: "good",
     city: "", state: "", zip_code: "",
   });
+  const [images, setImages] = useState<File[]>([]);
   const [estimate, setEstimate] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => { if (!user) router.push("/login"); }, [user, router]);
@@ -45,11 +48,20 @@ export default function NewItemPage() {
     e.preventDefault();
     setError("");
     setLoading(true);
+
     try {
+      setStatus("Creating listing...");
       const item = await api.createItem(form);
+
+      if (images.length > 0) {
+        setStatus("Uploading photos...");
+        await api.uploadImages(String(item.id), images);
+      }
+
       router.push(`/items/${item.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create item");
+      setStatus("");
     } finally {
       setLoading(false);
     }
@@ -79,6 +91,11 @@ export default function NewItemPage() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-xs font-medium text-stone-500 mb-1.5">Photos</label>
+          <ImageUpload files={images} onChange={setImages} max={5} />
+        </div>
+
         <div>
           <label className="block text-xs font-medium text-stone-500 mb-1.5">Title</label>
           <input
@@ -134,7 +151,7 @@ export default function NewItemPage() {
           type="submit" disabled={loading}
           className="w-full bg-[#e85d04] text-white py-2.5 rounded-lg text-sm font-medium hover:bg-[#c44b03] disabled:opacity-50 transition-colors mt-2"
         >
-          {loading ? "Listing..." : "List item & earn credits"}
+          {loading ? status || "Listing..." : "List item & earn credits"}
         </button>
       </form>
     </div>

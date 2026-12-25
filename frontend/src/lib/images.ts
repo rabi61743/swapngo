@@ -29,7 +29,7 @@ const categoryImages: Record<string, string[]> = {
   kitchenware: [
     "https://images.unsplash.com/photo-1556909172-54557c7e4fb7?w=600&h=400&fit=crop",
     "https://images.unsplash.com/photo-1590794056226-79ef3a8147e1?w=600&h=400&fit=crop",
-    "https://images.unsplash.com/photo-1584990347449-a6d1ec5e701a?w=600&h=400&fit=crop",
+    "https://images.unsplash.com/photo-1556909172-89cf0b8fdc9e?w=600&h=400&fit=crop",
   ],
   books: [
     "https://images.unsplash.com/photo-1512820790803-83ca734da794?w=600&h=400&fit=crop",
@@ -55,4 +55,24 @@ const categoryImages: Record<string, string[]> = {
 export function getItemImage(category: string, id: number): string {
   const images = categoryImages[category] || categoryImages.other;
   return images[id % images.length];
+}
+
+interface ItemImage {
+  id: number;
+  url: string;
+}
+
+export function getDisplayImage(
+  itemImages: ItemImage[] | undefined | null,
+  category: string,
+  itemId: number
+): string {
+  if (itemImages && itemImages.length > 0) {
+    return itemImages[0].url;
+  }
+  return getItemImage(category, itemId);
+}
+
+export function isUploadedImage(url: string): boolean {
+  return url.startsWith("/uploads/");
 }

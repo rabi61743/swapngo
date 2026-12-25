@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
-import { getItemImage } from "@/lib/images";
+import { getDisplayImage, isUploadedImage } from "@/lib/images";
 
 interface Item {
   id: number;
@@ -20,6 +20,7 @@ interface Item {
   status: string;
   seller_id: number;
   seller: { id: number; name: string; email: string };
+  images: { id: number; url: string }[] | null;
   created_at: string;
 }
 
@@ -31,6 +32,7 @@ function ItemDetail() {
   const [loading, setLoading] = useState(true);
   const [buying, setBuying] = useState(false);
   const [message, setMessage] = useState("");
+  const [activeImg, setActiveImg] = useState(0);
 
   useEffect(() => {
     api.getItem(id as string).then(setItem).catch(() => setItem(null)).finally(() => setLoading(false));
@@ -63,28 +65,45 @@ function ItemDetail() {
       </button>
 
       <div className="bg-white border border-stone-200 rounded-xl overflow-hidden">
-        {/* Item image */}
-        <div className="relative h-64 sm:h-80 bg-stone-100">
-          <Image
-            src={getItemImage(item.category, item.id)}
-            alt={item.title}
-            fill
-            className="object-cover"
-            sizes="(max-width: 768px) 100vw, 768px"
-            priority
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
-          <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between">
-            <div>
-              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${item.status === "available" ? "bg-emerald-500 text-white" : "bg-white/80 text-stone-600"}`}>
-                {item.status}
-              </span>
-            </div>
-            <div className="bg-white/90 backdrop-blur-sm px-4 py-2 rounded-xl">
-              <p className="text-xl font-bold text-[#e85d04] tabular-nums">{item.credits} <span className="text-sm font-normal">credits</span></p>
-            </div>
-          </div>
-        </div>
+        {/* Item images */}
+        {(() => {
+          const hasUploads = item.images && item.images.length > 0;
+          const mainSrc = hasUploads ? item.images![activeImg]?.url || item.images![0].url : getDisplayImage(null, item.category, item.id);
+          const isLocal = isUploadedImage(mainSrc);
+          return (
+            <>
+              <div className="relative h-64 sm:h-80 bg-stone-100">
+                {isLocal ? (
+                  <img src={mainSrc} alt={item.title} className="absolute inset-0 w-full h-full object-cover" />
+                ) : (
+                  <Image src={mainSrc} alt={item.title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 768px" priority />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
+                <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between">
+                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${item.status === "available" ? "bg-emerald-500 text-white" : "bg-white/80 text-stone-600"}`}>
+                    {item.status}
+                  </span>
+                  <div className="bg-white/90 backdrop-blur-sm px-4 py-2 rounded-xl">
+                    <p className="text-xl font-bold text-[#e85d04] tabular-nums">{item.credits} <span className="text-sm font-normal">credits</span></p>
+                  </div>
+                </div>
+              </div>
+              {hasUploads && item.images!.length > 1 && (
+                <div className="flex gap-1.5 p-3 bg-stone-50 overflow-x-auto">
+                  {item.images!.map((img, i) => (
+                    <button
+                      key={img.id}
+                      onClick={() => setActiveImg(i)}
+                      className={`relative w-16 h-16 rounded-lg overflow-hidden shrink-0 border-2 transition-colors ${i === activeImg ? "border-[#e85d04]" : "border-transparent hover:border-stone-300"}`}
+                    >
+                      <img src={img.url} alt={`Photo ${i + 1}`} className="absolute inset-0 w-full h-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          );
+        })()}
 
         <div className="p-6 sm:p-8">
           <h1 className="text-xl font-bold text-stone-900 mb-2">{item.title}</h1>

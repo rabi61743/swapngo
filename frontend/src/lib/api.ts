@@ -60,4 +60,24 @@ export const api = {
 
   estimate: (category: string, condition: string) =>
     request(`/credits/estimate?category=${category}&condition=${condition}`),
+
+  // Images
+  uploadImages: async (itemId: string, files: File[]) => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    const formData = new FormData();
+    files.forEach((file) => formData.append("images", file));
+
+    const res = await fetch(`${API_URL}/items/${itemId}/images`, {
+      method: "POST",
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: formData,
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Upload failed");
+    return data;
+  },
+
+  deleteImage: (imageId: string) =>
+    request(`/images/${imageId}`, { method: "DELETE" }),
 };

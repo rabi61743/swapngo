@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
-import { getItemImage } from "@/lib/images";
+import { getDisplayImage, isUploadedImage } from "@/lib/images";
 
 interface Item {
   id: number;
@@ -14,6 +14,7 @@ interface Item {
   credits: number;
   status: string;
   category: string;
+  images: { id: number; url: string }[] | null;
 }
 
 interface Transaction {
@@ -95,13 +96,21 @@ export default function DashboardPage() {
                     className="flex items-center gap-3 bg-white border border-stone-200 rounded-lg p-2.5 pr-4 hover:border-stone-300 transition-colors"
                   >
                     <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-stone-100 shrink-0">
-                      <Image
-                        src={getItemImage(item.category, item.id)}
-                        alt={item.title}
-                        fill
-                        className="object-cover"
-                        sizes="56px"
-                      />
+                      {isUploadedImage(getDisplayImage(item.images, item.category, item.id)) ? (
+                        <img
+                          src={getDisplayImage(item.images, item.category, item.id)}
+                          alt={item.title}
+                          className="absolute inset-0 w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Image
+                          src={getDisplayImage(item.images, item.category, item.id)}
+                          alt={item.title}
+                          fill
+                          className="object-cover"
+                          sizes="56px"
+                        />
+                      )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-stone-800 truncate">{item.title}</p>

@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "images.unsplash.com" },
+      { protocol: "http", hostname: "localhost" },
     ],
   },
   async rewrites() {
@@ -13,6 +14,10 @@ const nextConfig: NextConfig = {
       {
         source: "/api/:path*",
         destination: "http://localhost:8080/api/:path*",
+      },
+      {
+        source: "/uploads/:path*",
+        destination: "http://localhost:8080/uploads/:path*",
       },
     ];
   },

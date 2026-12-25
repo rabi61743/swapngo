@@ -28,6 +28,9 @@ func main() {
 		AllowHeaders: "Origin,Content-Type,Accept,Authorization",
 	}))
 
+	// Serve uploaded images
+	app.Static("/uploads", "./uploads")
+
 	// Health check
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "swapngo"})
@@ -56,6 +59,11 @@ func main() {
 	api.Get("/my/items", authMw, items.MyItems)
 	api.Get("/credits/balance", authMw, credits.Balance)
 	api.Get("/credits/transactions", authMw, credits.Transactions)
+
+	// Image upload routes
+	uploads := handlers.NewUploadHandler(cfg)
+	api.Post("/items/:id/images", authMw, uploads.UploadItemImages)
+	api.Delete("/images/:imageId", authMw, uploads.DeleteImage)
 
 	log.Printf("SwapNGo API starting on port %s", cfg.Port)
 	log.Fatal(app.Listen(":" + cfg.Port))

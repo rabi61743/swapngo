@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { api } from "@/lib/api";
-import { getItemImage } from "@/lib/images";
+import { getDisplayImage, isUploadedImage } from "@/lib/images";
 
 interface Item {
   id: number;
@@ -16,6 +16,7 @@ interface Item {
   state: string;
   status: string;
   seller: { name: string };
+  images: { id: number; url: string }[] | null;
   created_at: string;
 }
 
@@ -101,13 +102,21 @@ export default function ItemsPage() {
               className="group bg-white border border-stone-200 rounded-xl overflow-hidden hover:border-stone-300 hover:shadow-sm transition-all"
             >
               <div className="relative h-40 bg-stone-100 overflow-hidden">
-                <Image
-                  src={getItemImage(item.category, item.id)}
-                  alt={item.title}
-                  fill
-                  className="object-cover group-hover:scale-105 transition-transform duration-300"
-                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                />
+                {isUploadedImage(getDisplayImage(item.images, item.category, item.id)) ? (
+                  <img
+                    src={getDisplayImage(item.images, item.category, item.id)}
+                    alt={item.title}
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                ) : (
+                  <Image
+                    src={getDisplayImage(item.images, item.category, item.id)}
+                    alt={item.title}
+                    fill
+                    className="object-cover group-hover:scale-105 transition-transform duration-300"
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  />
+                )}
                 <div className="absolute top-2.5 right-2.5 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg">
                   <span className="text-sm font-bold text-[#e85d04] tabular-nums">{item.credits} cr</span>
                 </div>
