@@ -3,12 +3,16 @@ package handlers
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/rabi61743/swapngo/backend/internal/config"
 	"github.com/rabi61743/swapngo/backend/internal/database"
 	"github.com/rabi61743/swapngo/backend/internal/models"
+	"github.com/rabi61743/swapngo/backend/internal/services"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const referralBonus = 25.0
@@ -95,49 +99,69 @@ func (h *ReferralHandler) ListMyReferrals(c *fiber.Ctx) error {
 	})
 }
 
+var (
+	errOwnCode         = errors.New("cannot use your own referral code")
+	errAlreadyRedeemed = errors.New("you have already redeemed a referral code")
+)
+
 func (h *ReferralHandler) RedeemCode(c *fiber.Ctx) error {
 	userID := c.Locals("userID").(uint)
 	code := c.Params("code")
 
-	var referral models.Referral
-	if result := database.DB.Where("code = ? AND status = ?", code, models.ReferralPending).First(&referral); result.Error != nil {
+	var newBalance float64
+	err := database.DB.Transaction(func(tx *gorm.DB) error {
+		var referral models.Referral
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("code = ? AND status = ?", code, models.ReferralPending).First(&referral).Error; err != nil {
+			return err
+		}
+		if referral.ReferrerID == userID {
+			return errOwnCode
+		}
+
+		users, err := services.LockUsers(tx, referral.ReferrerID, userID)
+		if err != nil {
+			return err
+		}
+		referrer, referee := users[referral.ReferrerID], users[userID]
+
+		// Each user can be referred once. Checked while holding their row lock.
+		var redeemed int64
+		if err := tx.Model(&models.Referral{}).Where("referee_id = ?", userID).Count(&redeemed).Error; err != nil {
+			return err
+		}
+		if redeemed > 0 {
+			return errAlreadyRedeemed
+		}
+
+		if err := services.ApplyCredits(tx, referrer, referralBonus, models.TransactionDeposit, nil,
+			fmt.Sprintf("Referral bonus: %s joined", referee.Name)); err != nil {
+			return err
+		}
+		if err := services.ApplyCredits(tx, referee, referralBonus, models.TransactionDeposit, nil,
+			fmt.Sprintf("Referral bonus: invited by %s", referrer.Name)); err != nil {
+			return err
+		}
+		newBalance = referee.Credits
+
+		return tx.Model(&referral).Updates(models.Referral{
+			RefereeID: &userID,
+			Status:    models.ReferralRewarded,
+			Credits:   referralBonus,
+		}).Error
+	})
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "invalid or already used referral code"})
+	case errors.Is(err, errOwnCode), errors.Is(err, errAlreadyRedeemed):
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	case err != nil:
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to redeem referral code"})
 	}
-
-	if referral.ReferrerID == userID {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "cannot use your own referral code"})
-	}
-
-	// Credit both users
-	var referrer, referee models.User
-	database.DB.First(&referrer, referral.ReferrerID)
-	database.DB.First(&referee, userID)
-
-	referrer.Credits += referralBonus
-	referee.Credits += referralBonus
-	database.DB.Save(&referrer)
-	database.DB.Save(&referee)
-
-	// Record transactions
-	database.DB.Create(&models.Transaction{
-		UserID: referrer.ID, Type: models.TransactionDeposit,
-		Amount: referralBonus, Balance: referrer.Credits,
-		Note: fmt.Sprintf("Referral bonus: %s joined", referee.Name),
-	})
-	database.DB.Create(&models.Transaction{
-		UserID: referee.ID, Type: models.TransactionDeposit,
-		Amount: referralBonus, Balance: referee.Credits,
-		Note: fmt.Sprintf("Referral bonus: invited by %s", referrer.Name),
-	})
-
-	referral.RefereeID = &userID
-	referral.Status = models.ReferralRewarded
-	referral.Credits = referralBonus
-	database.DB.Save(&referral)
 
 	return c.JSON(fiber.Map{
 		"message":     "referral redeemed! both of you got 25 credits",
 		"credits":     referralBonus,
-		"new_balance": referee.Credits,
+		"new_balance": newBalance,
 	})
 }
