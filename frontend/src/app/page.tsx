@@ -78,7 +78,7 @@ export default function Home() {
                 <p className="text-[11px] text-[#666] font-mono mb-4">02</p>
                 <h3 className="text-[15px] font-semibold text-white mb-2">Get credits</h3>
                 <p className="text-[13px] leading-[1.7] text-[#777]">
-                  Credits land in your wallet the moment you list. No waiting for a buyer first.
+                  Credits land in your wallet the moment your item sells.
                 </p>
               </div>
               <div>

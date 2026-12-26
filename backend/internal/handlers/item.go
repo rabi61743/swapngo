@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
@@ -8,6 +9,8 @@ import (
 	"github.com/rabi61743/swapngo/backend/internal/database"
 	"github.com/rabi61743/swapngo/backend/internal/models"
 	"github.com/rabi61743/swapngo/backend/internal/services"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type ItemHandler struct {
@@ -49,22 +52,7 @@ func (h *ItemHandler) Create(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to create item"})
 	}
 
-	// Credit the seller
-	var user models.User
-	database.DB.First(&user, userID)
-	user.Credits += credits
-	database.DB.Save(&user)
-
-	tx := models.Transaction{
-		UserID:  userID,
-		ItemID:  &item.ID,
-		Type:    models.TransactionSell,
-		Amount:  credits,
-		Balance: user.Credits,
-		Note:    "Listed item: " + item.Title,
-	}
-	database.DB.Create(&tx)
-
+	// The seller is credited when the item sells (see Buy), not on listing.
 	database.DB.Preload("Images").Preload("Seller").First(&item, item.ID)
 	return c.Status(fiber.StatusCreated).JSON(item)
 }
@@ -122,6 +110,11 @@ func (h *ItemHandler) Get(c *fiber.Ctx) error {
 	return c.JSON(item)
 }
 
+var (
+	errItemUnavailable = errors.New("item is not available")
+	errOwnItem         = errors.New("cannot buy your own item")
+)
+
 func (h *ItemHandler) Buy(c *fiber.Ctx) error {
 	buyerID := c.Locals("userID").(uint)
 
@@ -131,48 +124,48 @@ func (h *ItemHandler) Buy(c *fiber.Ctx) error {
 	}
 
 	var item models.Item
-	if result := database.DB.First(&item, id); result.Error != nil {
+	var newBalance float64
+	err = database.DB.Transaction(func(tx *gorm.DB) error {
+		// Lock the item so only one buyer can get it.
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&item, id).Error; err != nil {
+			return err
+		}
+		if item.Status != models.StatusAvailable {
+			return errItemUnavailable
+		}
+		if item.SellerID == buyerID {
+			return errOwnItem
+		}
+
+		users, err := services.LockUsers(tx, buyerID, item.SellerID)
+		if err != nil {
+			return err
+		}
+		buyer, seller := users[buyerID], users[item.SellerID]
+
+		if err := services.ApplyCredits(tx, buyer, -item.Credits, models.TransactionBuy, &item.ID, "Purchased: "+item.Title); err != nil {
+			return err
+		}
+		if err := services.ApplyCredits(tx, seller, item.Credits, models.TransactionSell, &item.ID, "Sold: "+item.Title); err != nil {
+			return err
+		}
+		newBalance = buyer.Credits
+
+		return tx.Model(&item).Update("status", models.StatusSold).Error
+	})
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "item not found"})
+	case errors.Is(err, errItemUnavailable), errors.Is(err, errOwnItem), errors.Is(err, services.ErrInsufficientCredits):
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	case err != nil:
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to complete purchase"})
 	}
-
-	if item.Status != models.StatusAvailable {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "item is not available"})
-	}
-
-	if item.SellerID == buyerID {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "cannot buy your own item"})
-	}
-
-	var buyer models.User
-	database.DB.First(&buyer, buyerID)
-
-	if buyer.Credits < item.Credits {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "insufficient credits"})
-	}
-
-	// Deduct credits from buyer
-	buyer.Credits -= item.Credits
-	database.DB.Save(&buyer)
-
-	// Mark item as sold
-	item.Status = models.StatusSold
-	database.DB.Save(&item)
-
-	// Record transaction
-	tx := models.Transaction{
-		UserID:  buyerID,
-		ItemID:  &item.ID,
-		Type:    models.TransactionBuy,
-		Amount:  -item.Credits,
-		Balance: buyer.Credits,
-		Note:    "Purchased: " + item.Title,
-	}
-	database.DB.Create(&tx)
 
 	return c.JSON(fiber.Map{
-		"message":    "item purchased successfully",
-		"item":       item,
-		"new_balance": buyer.Credits,
+		"message":     "item purchased successfully",
+		"item":        item,
+		"new_balance": newBalance,
 	})
 }
 

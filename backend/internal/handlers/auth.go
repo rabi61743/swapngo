@@ -1,6 +1,10 @@
 package handlers
 
 import (
+	"errors"
+	"net/mail"
+	"strings"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/rabi61743/swapngo/backend/internal/config"
 	"github.com/rabi61743/swapngo/backend/internal/database"
@@ -17,14 +21,43 @@ func NewAuthHandler(cfg *config.Config) *AuthHandler {
 	return &AuthHandler{Config: cfg}
 }
 
+const (
+	minPasswordLen = 8
+	maxPasswordLen = 72 // bcrypt's limit, in bytes
+)
+
+func normalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
+// validateSignup normalizes the request in place and checks it.
+func validateSignup(req *models.SignupRequest) error {
+	req.Email = normalizeEmail(req.Email)
+	req.Name = strings.TrimSpace(req.Name)
+
+	if req.Email == "" || req.Password == "" || req.Name == "" {
+		return errors.New("email, password, and name are required")
+	}
+	if addr, err := mail.ParseAddress(req.Email); err != nil || addr.Address != req.Email || len(req.Email) > 254 {
+		return errors.New("invalid email address")
+	}
+	if len(req.Password) < minPasswordLen {
+		return errors.New("password must be at least 8 characters")
+	}
+	if len(req.Password) > maxPasswordLen {
+		return errors.New("password must be at most 72 bytes")
+	}
+	return nil
+}
+
 func (h *AuthHandler) Signup(c *fiber.Ctx) error {
 	var req models.SignupRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid request body"})
 	}
 
-	if req.Email == "" || req.Password == "" || req.Name == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "email, password, and name are required"})
+	if err := validateSignup(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 	}
 
 	var existing models.User
@@ -53,7 +86,7 @@ func (h *AuthHandler) Signup(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to generate token"})
 	}
 
-	return c.Status(fiber.StatusCreated).JSON(models.AuthResponse{Token: token, User: user})
+	return c.Status(fiber.StatusCreated).JSON(models.AuthResponse{Token: token, User: models.NewPrivateUser(user)})
 }
 
 func (h *AuthHandler) Login(c *fiber.Ctx) error {
@@ -63,7 +96,7 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 	}
 
 	var user models.User
-	if result := database.DB.Where("email = ?", req.Email).First(&user); result.Error != nil {
+	if result := database.DB.Where("email = ?", normalizeEmail(req.Email)).First(&user); result.Error != nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "invalid credentials"})
 	}
 
@@ -76,7 +109,7 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to generate token"})
 	}
 
-	return c.JSON(models.AuthResponse{Token: token, User: user})
+	return c.JSON(models.AuthResponse{Token: token, User: models.NewPrivateUser(user)})
 }
 
 func (h *AuthHandler) Me(c *fiber.Ctx) error {
@@ -87,5 +120,5 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "user not found"})
 	}
 
-	return c.JSON(user)
+	return c.JSON(models.NewPrivateUser(user))
 }

@@ -51,7 +51,7 @@ export default function NewItemPage() {
   return (
     <div className="pt-12 max-w-[480px] mx-auto px-5 py-10">
       <h1 className="text-[22px] font-bold text-[#1a1a1a] tracking-tight mb-1">Sell something</h1>
-      <p className="text-[13px] text-[#8c8378] mb-8">Add photos, describe it, earn credits instantly.</p>
+      <p className="text-[13px] text-[#8c8378] mb-8">Add photos, describe it, earn credits when it sells.</p>
 
       {estimate !== null && (
         <div className="flex items-center justify-between bg-white border border-[#e0dbd5] rounded-xl px-4 py-3.5 mb-6">
@@ -99,7 +99,7 @@ export default function NewItemPage() {
 
         <button type="submit" disabled={loading}
           className="w-full bg-[#1a1a1a] text-white py-3 rounded-xl text-[14px] font-medium hover:bg-[#333] disabled:opacity-40 transition-colors">
-          {loading ? status || "..." : "List & earn credits"}
+          {loading ? status || "..." : "List item"}
         </button>
       </form>
     </div>

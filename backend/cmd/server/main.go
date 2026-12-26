@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -19,6 +20,11 @@ func main() {
 
 	app := fiber.New(fiber.Config{
 		BodyLimit: 10 * 1024 * 1024, // 10MB
+		// Behind the local reverse proxy, take the client IP from X-Real-IP
+		// (used for rate limiting). The header is ignored from anyone else.
+		EnableTrustedProxyCheck: true,
+		TrustedProxies:          []string{"127.0.0.1", "::1"},
+		ProxyHeader:             "X-Real-IP",
 	})
 
 	app.Use(logger.New())
@@ -39,8 +45,8 @@ func main() {
 	// Auth routes
 	auth := handlers.NewAuthHandler(cfg)
 	api := app.Group("/api/v1")
-	api.Post("/auth/signup", auth.Signup)
-	api.Post("/auth/login", auth.Login)
+	api.Post("/auth/signup", middleware.RateLimit(10, time.Hour), auth.Signup)
+	api.Post("/auth/login", middleware.RateLimit(10, time.Minute), auth.Login)
 
 	// Public item routes
 	items := handlers.NewItemHandler(cfg)
