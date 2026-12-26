@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { api } from "@/lib/api";
 
 type CheckItem = { id: string; text: string; done: boolean };
 type Section = { title: string; icon: string; items: CheckItem[] };
 
-const initialSections: Section[] = [
+const defaultSections: Section[] = [
   {
     title: "Before You Move",
     icon: "01",
@@ -44,14 +45,38 @@ const initialSections: Section[] = [
 
 export default function ChecklistPage() {
   const { user } = useAuth();
-  const [sections, setSections] = useState<Section[]>(initialSections);
+  const [sections, setSections] = useState<Section[]>(defaultSections);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    api.getChecklist()
+      .then((saved: Record<string, boolean>) => {
+        setSections(prev => prev.map(s => ({
+          ...s,
+          items: s.items.map(item => ({
+            ...item,
+            done: saved[item.id] !== undefined ? saved[item.id] : item.done,
+          })),
+        })));
+      })
+      .catch(() => {})
+      .finally(() => setLoaded(true));
+  }, [user]);
 
   const toggle = (sectionIdx: number, itemId: string) => {
-    setSections(prev => prev.map((s, si) =>
-      si === sectionIdx
-        ? { ...s, items: s.items.map(item => item.id === itemId ? { ...item, done: !item.done } : item) }
-        : s
-    ));
+    setSections(prev => {
+      const updated = prev.map((s, si) =>
+        si === sectionIdx
+          ? { ...s, items: s.items.map(item => item.id === itemId ? { ...item, done: !item.done } : item) }
+          : s
+      );
+      const target = updated[sectionIdx].items.find(i => i.id === itemId);
+      if (target && user) {
+        api.toggleChecklist(itemId, target.done).catch(() => {});
+      }
+      return updated;
+    });
   };
 
   const total = sections.reduce((s, sec) => s + sec.items.length, 0);
@@ -61,7 +86,9 @@ export default function ChecklistPage() {
   return (
     <div className="pt-12 max-w-[600px] mx-auto px-5 py-10">
       <h1 className="text-[22px] font-bold text-[#1a1a1a] tracking-tight mb-1">Moving Checklist</h1>
-      <p className="text-[13px] text-[#8c8378] mb-6">Your smart guide to moving with SwapNGo.</p>
+      <p className="text-[13px] text-[#8c8378] mb-6">
+        {user ? "Your progress is saved automatically." : "Log in to save your progress."}
+      </p>
 
       {/* Progress */}
       <div className="bg-white border border-[#e0dbd5] rounded-lg p-5 mb-8">

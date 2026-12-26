@@ -65,6 +65,32 @@ func main() {
 	api.Post("/items/:id/images", authMw, uploads.UploadItemImages)
 	api.Delete("/images/:imageId", authMw, uploads.DeleteImage)
 
+	// Messaging routes
+	messages := handlers.NewMessageHandler(cfg)
+	api.Get("/conversations", authMw, messages.ListConversations)
+	api.Get("/conversations/:id", authMw, messages.GetConversation)
+	api.Post("/conversations/:id/messages", authMw, messages.SendMessage)
+	api.Post("/conversations", authMw, messages.StartConversation)
+
+	// Review routes (seller reviews are public, creating requires auth)
+	reviews := handlers.NewReviewHandler(cfg)
+	api.Get("/items/:id/reviews", reviews.GetItemReviews)
+	api.Get("/sellers/:sellerId/reviews", reviews.GetSellerReviews)
+	api.Post("/reviews", authMw, reviews.Create)
+
+	// Referral routes
+	referrals := handlers.NewReferralHandler(cfg)
+	api.Get("/referrals/code", authMw, referrals.GetMyCode)
+	api.Get("/referrals", authMw, referrals.ListMyReferrals)
+	api.Post("/referrals/invite", authMw, referrals.InviteByEmail)
+	api.Post("/referrals/redeem/:code", authMw, referrals.RedeemCode)
+
+	// Checklist routes
+	checklist := handlers.NewChecklistHandler(cfg)
+	api.Get("/checklist", authMw, checklist.Get)
+	api.Post("/checklist", authMw, checklist.Toggle)
+	api.Put("/checklist", authMw, checklist.BulkUpdate)
+
 	log.Printf("SwapNGo API starting on port %s", cfg.Port)
 	log.Fatal(app.Listen(":" + cfg.Port))
 }

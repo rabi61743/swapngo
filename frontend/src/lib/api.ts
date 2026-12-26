@@ -80,4 +80,43 @@ export const api = {
 
   deleteImage: (imageId: string) =>
     request(`/images/${imageId}`, { method: "DELETE" }),
+
+  // Conversations / Messages
+  listConversations: () => request("/conversations"),
+
+  getConversation: (id: string) => request(`/conversations/${id}`),
+
+  sendMessage: (convId: string, text: string) =>
+    request(`/conversations/${convId}/messages`, { method: "POST", body: JSON.stringify({ text }) }),
+
+  startConversation: (body: { recipient_id: number; item_id?: number; text: string }) =>
+    request("/conversations", { method: "POST", body: JSON.stringify(body) }),
+
+  // Reviews
+  getItemReviews: (itemId: string) => request(`/items/${itemId}/reviews`),
+
+  getSellerReviews: (sellerId: string) => request(`/sellers/${sellerId}/reviews`),
+
+  createReview: (body: { item_id: number; rating: number; text: string }) =>
+    request("/reviews", { method: "POST", body: JSON.stringify(body) }),
+
+  // Referrals
+  getReferralCode: () => request("/referrals/code"),
+
+  listReferrals: () => request("/referrals"),
+
+  inviteByEmail: (email: string) =>
+    request("/referrals/invite", { method: "POST", body: JSON.stringify({ email }) }),
+
+  redeemReferral: (code: string) =>
+    request(`/referrals/redeem/${code}`, { method: "POST" }),
+
+  // Checklist
+  getChecklist: () => request("/checklist"),
+
+  toggleChecklist: (key: string, done: boolean) =>
+    request("/checklist", { method: "POST", body: JSON.stringify({ key, done }) }),
+
+  bulkUpdateChecklist: (items: { key: string; done: boolean }[]) =>
+    request("/checklist", { method: "PUT", body: JSON.stringify(items) }),
 };

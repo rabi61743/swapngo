@@ -2,17 +2,18 @@
 
 import { Suspense, useState, useEffect } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { getDisplayImage, isUploadedImage } from "@/lib/images";
 
-const mockReviews = [
-  { id: 1, user: "Emma W.", rating: 5, text: "Exactly as described. Quick pickup, great seller!", date: "Dec 20" },
-  { id: 2, user: "Mike C.", rating: 4, text: "Good condition. Took a bit to arrange timing but worth it.", date: "Dec 15" },
-  { id: 3, user: "Sarah J.", rating: 5, text: "Amazing deal. Saved me hundreds compared to buying new.", date: "Dec 10" },
-];
+interface ReviewData {
+  id: number;
+  rating: number;
+  text: string;
+  reviewer: { id: number; name: string };
+  created_at: string;
+}
 
 function Stars({ rating }: { rating: number }) {
   return (
@@ -90,9 +91,21 @@ function ItemDetail() {
   const [buying, setBuying] = useState(false);
   const [message, setMessage] = useState("");
   const [activeImg, setActiveImg] = useState(0);
+  const [reviews, setReviews] = useState<ReviewData[]>([]);
+  const [avgRating, setAvgRating] = useState(0);
+  const [reviewCount, setReviewCount] = useState(0);
+  const [msgText, setMsgText] = useState("");
+  const [sendingMsg, setSendingMsg] = useState(false);
 
   useEffect(() => {
-    api.getItem(id as string).then(setItem).catch(() => setItem(null)).finally(() => setLoading(false));
+    api.getItem(id as string).then((data) => {
+      setItem(data);
+      api.getItemReviews(id as string).then((r) => {
+        setReviews(r.reviews || []);
+        setAvgRating(r.avg_rating || 0);
+        setReviewCount(r.count || 0);
+      }).catch(() => {});
+    }).catch(() => setItem(null)).finally(() => setLoading(false));
   }, [id]);
 
   const handleBuy = async () => {
@@ -197,10 +210,35 @@ function ItemDetail() {
             )}
 
             {user && user.id !== item.seller_id && (
-              <Link href="/messages/1"
-                className="block text-center w-full border border-[#e0dbd5] text-[#1a1a1a] py-3 rounded-xl text-[14px] font-medium hover:bg-white transition-colors mt-2">
-                Message Seller
-              </Link>
+              <div className="mt-3 border border-[#e0dbd5] rounded-xl p-3">
+                <p className="text-[12px] text-[#8c8378] mb-2">Message Seller</p>
+                <div className="flex gap-2">
+                  <input type="text" value={msgText} onChange={(e) => setMsgText(e.target.value)}
+                    placeholder={`Ask about ${item.title}...`}
+                    className="flex-1 border border-[#e0dbd5] rounded-lg px-3 py-2 text-[13px] bg-white placeholder:text-[#c4b5a6]"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && msgText.trim()) {
+                        e.preventDefault();
+                        setSendingMsg(true);
+                        api.startConversation({ recipient_id: item.seller_id, item_id: item.id, text: msgText })
+                          .then((data) => { setMsgText(""); router.push(`/messages/${data.conversation_id}`); })
+                          .catch(() => setMessage("Failed to send message"))
+                          .finally(() => setSendingMsg(false));
+                      }
+                    }} />
+                  <button disabled={sendingMsg || !msgText.trim()}
+                    onClick={() => {
+                      setSendingMsg(true);
+                      api.startConversation({ recipient_id: item.seller_id, item_id: item.id, text: msgText })
+                        .then((data) => { setMsgText(""); router.push(`/messages/${data.conversation_id}`); })
+                        .catch(() => setMessage("Failed to send message"))
+                        .finally(() => setSendingMsg(false));
+                    }}
+                    className="bg-[#1a1a1a] text-white px-4 py-2 rounded-lg text-[13px] font-medium hover:bg-[#333] disabled:opacity-40 transition-colors">
+                    {sendingMsg ? "..." : "Send"}
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -212,23 +250,28 @@ function ItemDetail() {
           <div>
             <h2 className="text-[16px] font-semibold text-[#1a1a1a]">Seller Reviews</h2>
             <div className="flex items-center gap-2 mt-1">
-              <Stars rating={5} />
-              <span className="text-[12px] text-[#8c8378]">4.7 avg &middot; {mockReviews.length} reviews</span>
+              <Stars rating={Math.round(avgRating)} />
+              <span className="text-[12px] text-[#8c8378]">
+                {reviewCount > 0 ? `${avgRating.toFixed(1)} avg · ${reviewCount} review${reviewCount !== 1 ? "s" : ""}` : "No reviews yet"}
+              </span>
             </div>
           </div>
         </div>
+        {reviews.length === 0 && (
+          <p className="text-[13px] text-[#c4b5a6] py-4">This seller hasn&apos;t been reviewed yet.</p>
+        )}
         <div className="space-y-4">
-          {mockReviews.map((r) => (
+          {reviews.map((r) => (
             <div key={r.id} className="bg-white border border-[#e0dbd5] rounded-lg p-4">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-[#ebe6e0] flex items-center justify-center text-[10px] font-bold text-[#8c8378]">{r.user[0]}</div>
-                  <span className="text-[13px] font-medium text-[#1a1a1a]">{r.user}</span>
+                  <div className="w-7 h-7 rounded-full bg-[#ebe6e0] flex items-center justify-center text-[10px] font-bold text-[#8c8378]">{r.reviewer.name[0]}</div>
+                  <span className="text-[13px] font-medium text-[#1a1a1a]">{r.reviewer.name}</span>
                 </div>
-                <span className="text-[11px] text-[#c4b5a6]">{r.date}</span>
+                <span className="text-[11px] text-[#c4b5a6]">{new Date(r.created_at).toLocaleDateString()}</span>
               </div>
               <Stars rating={r.rating} />
-              <p className="text-[13px] text-[#8c8378] mt-2 leading-relaxed">{r.text}</p>
+              {r.text && <p className="text-[13px] text-[#8c8378] mt-2 leading-relaxed">{r.text}</p>}
             </div>
           ))}
         </div>

@@ -31,6 +31,12 @@ func Connect(cfg *config.Config) {
 		&models.Item{},
 		&models.ItemImage{},
 		&models.Transaction{},
+		&models.Conversation{},
+		&models.ConversationParticipant{},
+		&models.Message{},
+		&models.Review{},
+		&models.Referral{},
+		&models.ChecklistItem{},
 	)
 	if err != nil {
 		log.Fatalf("Failed to run migrations: %v", err)
