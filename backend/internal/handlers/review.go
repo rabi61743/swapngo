@@ -17,6 +17,35 @@ func NewReviewHandler(cfg *config.Config) *ReviewHandler {
 	return &ReviewHandler{Config: cfg}
 }
 
+// canReview reports whether the user bought the item and has not reviewed it yet.
+func canReview(userID, itemID uint) (bought, reviewed bool, err error) {
+	var purchases, reviews int64
+	if err = database.DB.Model(&models.Transaction{}).
+		Where("user_id = ? AND item_id = ? AND type = ?", userID, itemID, models.TransactionBuy).
+		Count(&purchases).Error; err != nil {
+		return
+	}
+	err = database.DB.Model(&models.Review{}).
+		Where("reviewer_id = ? AND item_id = ?", userID, itemID).
+		Count(&reviews).Error
+	return purchases > 0, reviews > 0, err
+}
+
+// ReviewStatus tells the current user whether they can review an item.
+func (h *ReviewHandler) ReviewStatus(c *fiber.Ctx) error {
+	userID := c.Locals("userID").(uint)
+	itemID, err := strconv.ParseUint(c.Params("id"), 10, 32)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid item id"})
+	}
+
+	bought, reviewed, err := canReview(userID, uint(itemID))
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to check review status"})
+	}
+	return c.JSON(fiber.Map{"can_review": bought && !reviewed, "reviewed": reviewed})
+}
+
 func (h *ReviewHandler) Create(c *fiber.Ctx) error {
 	userID := c.Locals("userID").(uint)
 
@@ -40,8 +69,14 @@ func (h *ReviewHandler) Create(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "cannot review your own item"})
 	}
 
-	var existing models.Review
-	if result := database.DB.Where("item_id = ? AND reviewer_id = ?", req.ItemID, userID).First(&existing); result.Error == nil {
+	bought, reviewed, err := canReview(userID, req.ItemID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to check purchase"})
+	}
+	if !bought {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "only the buyer can review this item"})
+	}
+	if reviewed {
 		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": "you already reviewed this item"})
 	}
 
@@ -52,7 +87,9 @@ func (h *ReviewHandler) Create(c *fiber.Ctx) error {
 		Rating:     req.Rating,
 		Text:       req.Text,
 	}
-	database.DB.Create(&review)
+	if err := database.DB.Create(&review).Error; err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to save review"})
+	}
 	database.DB.Preload("Reviewer").First(&review, review.ID)
 
 	return c.Status(fiber.StatusCreated).JSON(review)

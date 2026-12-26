@@ -14,7 +14,7 @@ interface ReferralItem {
 }
 
 export default function ReferralsPage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [copied, setCopied] = useState(false);
   const [code, setCode] = useState("");
   const [referrals, setReferrals] = useState<ReferralItem[]>([]);
@@ -23,6 +23,9 @@ export default function ReferralsPage() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviting, setInviting] = useState(false);
   const [inviteMsg, setInviteMsg] = useState("");
+  const [redeemCode, setRedeemCode] = useState("");
+  const [redeeming, setRedeeming] = useState(false);
+  const [redeemMsg, setRedeemMsg] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -50,7 +53,7 @@ export default function ReferralsPage() {
     setInviteMsg("");
     try {
       await api.inviteByEmail(inviteEmail);
-      setInviteMsg("Invite sent!");
+      setInviteMsg("Invite saved. Send them your code to redeem.");
       setInviteEmail("");
       const refData = await api.listReferrals();
       setReferrals(refData.referrals || []);
@@ -58,6 +61,22 @@ export default function ReferralsPage() {
       setInviteMsg(err instanceof Error ? err.message : "Failed");
     }
     setInviting(false);
+  };
+
+  const redeem = async () => {
+    const value = redeemCode.trim();
+    if (!value) return;
+    setRedeeming(true);
+    setRedeemMsg("");
+    try {
+      const data = await api.redeemReferral(encodeURIComponent(value));
+      setRedeemMsg(data.message);
+      setRedeemCode("");
+      await refreshUser();
+    } catch (err) {
+      setRedeemMsg(err instanceof Error ? err.message : "Failed");
+    }
+    setRedeeming(false);
   };
 
   if (!user) return <div className="pt-12 max-w-[600px] mx-auto px-5 py-20 text-[13px] text-[#8c8378]">Log in to view referrals.</div>;
@@ -97,6 +116,22 @@ export default function ReferralsPage() {
             {copied ? "Copied" : "Copy"}
           </button>
         </div>
+      </div>
+
+      {/* Redeem a code */}
+      <div className="bg-white border border-[#e0dbd5] rounded-lg p-5 mb-4">
+        <p className="text-[12px] text-[#8c8378] mb-2">Have a friend&apos;s code?</p>
+        <div className="flex gap-2">
+          <input type="text" value={redeemCode} onChange={(e) => setRedeemCode(e.target.value)}
+            placeholder="SWAP-xxxxxxxx" aria-label="Referral code"
+            className="flex-1 border border-[#e0dbd5] rounded-lg px-3.5 py-2.5 text-[13px] bg-white placeholder:text-[#c4b5a6]"
+            onKeyDown={(e) => e.key === "Enter" && redeem()} />
+          <button onClick={redeem} disabled={redeeming || !redeemCode.trim()}
+            className="bg-[#1a1a1a] text-white px-4 py-2.5 rounded-lg text-[13px] font-medium hover:bg-[#333] disabled:opacity-40 transition-colors">
+            {redeeming ? "..." : "Redeem"}
+          </button>
+        </div>
+        {redeemMsg && <p className="text-[12px] text-[#8c8378] mt-2">{redeemMsg}</p>}
       </div>
 
       {/* Invite by email */}

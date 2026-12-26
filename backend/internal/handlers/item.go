@@ -96,6 +96,28 @@ func (h *ItemHandler) List(c *fiber.Ctx) error {
 	})
 }
 
+// Locations returns how many available items there are in each city.
+func (h *ItemHandler) Locations(c *fiber.Ctx) error {
+	type location struct {
+		City  string `json:"city"`
+		State string `json:"state"`
+		Count int64  `json:"count"`
+	}
+
+	locations := []location{}
+	err := database.DB.Model(&models.Item{}).
+		Select("MIN(TRIM(city)) AS city, MIN(TRIM(state)) AS state, COUNT(*) AS count").
+		Where("status = ?", models.StatusAvailable).
+		Group("LOWER(TRIM(city)), LOWER(TRIM(state))").
+		Order("count DESC, city").
+		Limit(200).
+		Scan(&locations).Error
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to load locations"})
+	}
+	return c.JSON(locations)
+}
+
 func (h *ItemHandler) Get(c *fiber.Ctx) error {
 	id, err := strconv.ParseUint(c.Params("id"), 10, 64)
 	if err != nil {

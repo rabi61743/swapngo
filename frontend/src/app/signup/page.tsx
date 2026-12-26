@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
+import { api } from "@/lib/api";
 
 export default function SignupPage() {
   const [name, setName] = useState("");
@@ -11,7 +12,7 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const { signup } = useAuth();
+  const { signup, refreshUser } = useAuth();
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -20,6 +21,12 @@ export default function SignupPage() {
     setLoading(true);
     try {
       await signup(email, password, name);
+      // Came from a referral link (/signup?ref=CODE)
+      const ref = new URLSearchParams(window.location.search).get("ref");
+      if (ref) {
+        // A bad or used code should not block signup.
+        await api.redeemReferral(encodeURIComponent(ref)).then(refreshUser).catch(() => {});
+      }
       router.push("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Signup failed");
