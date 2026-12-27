@@ -23,13 +23,11 @@ const categoryImages: Record<string, string[]> = {
   clothing: [
     "https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?w=600&h=400&fit=crop",
     "https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=600&h=400&fit=crop",
-    "https://images.unsplash.com/photo-1434389677669-e08b4cda3a1a?w=600&h=400&fit=crop",
     "https://images.unsplash.com/photo-1525507119028-ed4c629a60a3?w=600&h=400&fit=crop",
   ],
   kitchenware: [
     "https://images.unsplash.com/photo-1556909172-54557c7e4fb7?w=600&h=400&fit=crop",
     "https://images.unsplash.com/photo-1590794056226-79ef3a8147e1?w=600&h=400&fit=crop",
-    "https://images.unsplash.com/photo-1556909172-89cf0b8fdc9e?w=600&h=400&fit=crop",
   ],
   books: [
     "https://images.unsplash.com/photo-1512820790803-83ca734da794?w=600&h=400&fit=crop",
@@ -42,13 +40,10 @@ const categoryImages: Record<string, string[]> = {
     "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&h=400&fit=crop",
   ],
   decor: [
-    "https://images.unsplash.com/photo-1513519245088-0e12902e35ca?w=600&h=400&fit=crop",
     "https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=600&h=400&fit=crop",
-    "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&h=400&fit=crop",
   ],
   other: [
     "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=600&h=400&fit=crop",
-    "https://images.unsplash.com/photo-1558618666-fcd25c85f82e?w=600&h=400&fit=crop",
   ],
 };
 

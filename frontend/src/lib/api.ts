@@ -37,6 +37,8 @@ export const api = {
     return request(`/items${query}`);
   },
 
+  itemLocations: () => request("/items/locations"),
+
   getItem: (id: string) => request(`/items/${id}`),
 
   createItem: (body: {
@@ -96,6 +98,8 @@ export const api = {
   getItemReviews: (itemId: string) => request(`/items/${itemId}/reviews`),
 
   getSellerReviews: (sellerId: string) => request(`/sellers/${sellerId}/reviews`),
+
+  getReviewStatus: (itemId: string) => request(`/items/${itemId}/review-status`),
 
   createReview: (body: { item_id: number; rating: number; text: string }) =>
     request("/reviews", { method: "POST", body: JSON.stringify(body) }),

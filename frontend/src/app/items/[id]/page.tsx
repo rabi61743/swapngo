@@ -27,6 +27,39 @@ function Stars({ rating }: { rating: number }) {
   );
 }
 
+function ReviewForm({ itemId, onSaved }: { itemId: number; onSaved: () => void }) {
+  const [rating, setRating] = useState(5);
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setSaving(true); setError("");
+    try { await api.createReview({ item_id: itemId, rating, text: text.trim() }); onSaved(); }
+    catch (err) { setError(err instanceof Error ? err.message : "Failed to save review"); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <form onSubmit={submit} className="bg-white border border-[#e0dbd5] rounded-lg p-4 mb-4">
+      <p className="text-[13px] font-medium text-[#1a1a1a] mb-2">You bought this. How was the seller?</p>
+      <div className="flex gap-1 mb-3">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" onClick={() => setRating(n)} aria-label={`${n} star${n > 1 ? "s" : ""}`} aria-pressed={n === rating}
+            className={`text-[22px] leading-none ${n <= rating ? "text-[#d4552a]" : "text-[#e0dbd5]"}`}>★</button>
+        ))}
+      </div>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={1000} placeholder="Add a comment (optional)"
+        className="w-full border border-[#e0dbd5] rounded-lg px-3 py-2 text-[13px] bg-white placeholder:text-[#c4b5a6] resize-none mb-2" />
+      {error && <p className="text-[12px] text-[#d4552a] mb-2">{error}</p>}
+      <button type="submit" disabled={saving}
+        className="bg-[#1a1a1a] text-white px-4 py-2 rounded-lg text-[13px] font-medium hover:bg-[#333] disabled:opacity-40 transition-colors">
+        {saving ? "Saving..." : "Post review"}
+      </button>
+    </form>
+  );
+}
+
 function ShareButton({ title, url }: { title: string; url: string }) {
   const [copied, setCopied] = useState(false);
   const [open, setOpen] = useState(false);
@@ -94,17 +127,28 @@ function ItemDetail() {
   const [reviews, setReviews] = useState<ReviewData[]>([]);
   const [avgRating, setAvgRating] = useState(0);
   const [reviewCount, setReviewCount] = useState(0);
+  const [canReview, setCanReview] = useState(false);
   const [msgText, setMsgText] = useState("");
   const [sendingMsg, setSendingMsg] = useState(false);
+
+  const loadReviews = () =>
+    api.getItemReviews(id as string).then((r) => {
+      setReviews(r.reviews || []);
+      setAvgRating(r.avg_rating || 0);
+      setReviewCount(r.count || 0);
+    }).catch(() => {});
+
+  const userId = user?.id;
+  const itemStatus = item?.status;
+  useEffect(() => {
+    if (!userId || itemStatus !== "sold") return;
+    api.getReviewStatus(id as string).then((r) => setCanReview(r.can_review)).catch(() => {});
+  }, [id, userId, itemStatus]);
 
   useEffect(() => {
     api.getItem(id as string).then((data) => {
       setItem(data);
-      api.getItemReviews(id as string).then((r) => {
-        setReviews(r.reviews || []);
-        setAvgRating(r.avg_rating || 0);
-        setReviewCount(r.count || 0);
-      }).catch(() => {});
+      loadReviews();
     }).catch(() => setItem(null)).finally(() => setLoading(false));
   }, [id]);
 
@@ -257,6 +301,7 @@ function ItemDetail() {
             </div>
           </div>
         </div>
+        {canReview && <ReviewForm itemId={item.id} onSaved={() => { setCanReview(false); loadReviews(); }} />}
         {reviews.length === 0 && (
           <p className="text-[13px] text-[#c4b5a6] py-4">This seller hasn&apos;t been reviewed yet.</p>
         )}

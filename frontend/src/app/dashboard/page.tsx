@@ -9,7 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { getDisplayImage, isUploadedImage } from "@/lib/images";
 
 interface Item { id: number; title: string; credits: number; status: string; category: string; images: { id: number; url: string }[] | null; }
-interface Transaction { id: number; type: string; amount: number; balance: number; note: string; created_at: string; }
+interface Transaction { id: number; item_id: number | null; type: string; amount: number; balance: number; note: string; created_at: string; }
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -107,7 +107,11 @@ export default function DashboardPage() {
                 {txns.slice(0, 12).map((tx) => (
                   <div key={tx.id} className="flex justify-between py-2.5 border-b border-[#ebe6e0] last:border-0">
                     <div className="min-w-0">
-                      <p className="text-[13px] text-[#1a1a1a] truncate">{tx.note}</p>
+                      {tx.item_id ? (
+                        <Link href={`/items/${tx.item_id}`} className="block text-[13px] text-[#1a1a1a] truncate hover:underline">{tx.note}</Link>
+                      ) : (
+                        <p className="text-[13px] text-[#1a1a1a] truncate">{tx.note}</p>
+                      )}
                       <p className="text-[10px] text-[#c4b5a6]">{new Date(tx.created_at).toLocaleDateString()}</p>
                     </div>
                     <span className={`text-[13px] font-medium tabular-nums shrink-0 ml-4 ${tx.amount > 0 ? "text-emerald-600" : "text-[#8c8378]"}`}>

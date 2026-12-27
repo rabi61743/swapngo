@@ -51,6 +51,7 @@ func main() {
 	// Public item routes
 	items := handlers.NewItemHandler(cfg)
 	api.Get("/items", items.List)
+	api.Get("/items/locations", items.Locations) // before /items/:id
 	api.Get("/items/:id", items.Get)
 
 	// Public credit estimate
@@ -81,6 +82,7 @@ func main() {
 	// Review routes (seller reviews are public, creating requires auth)
 	reviews := handlers.NewReviewHandler(cfg)
 	api.Get("/items/:id/reviews", reviews.GetItemReviews)
+	api.Get("/items/:id/review-status", authMw, reviews.ReviewStatus)
 	api.Get("/sellers/:sellerId/reviews", reviews.GetSellerReviews)
 	api.Post("/reviews", authMw, reviews.Create)
 
