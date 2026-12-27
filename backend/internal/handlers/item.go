@@ -29,8 +29,8 @@ func (h *ItemHandler) Create(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid request body"})
 	}
 
-	if req.Title == "" || req.Category == "" || req.City == "" || req.State == "" || req.ZipCode == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "title, category, city, state, and zip_code are required"})
+	if err := validateItem(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 	}
 
 	credits := services.CalculateCredits(req.Category, req.Condition)
@@ -125,7 +125,7 @@ func (h *ItemHandler) Get(c *fiber.Ctx) error {
 	}
 
 	var item models.Item
-	if result := database.DB.Preload("Images").Preload("Seller").First(&item, id); result.Error != nil {
+	if result := database.DB.Preload("Images").Preload("Seller").Where("status <> ?", models.StatusRemoved).First(&item, id); result.Error != nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "item not found"})
 	}
 
@@ -135,6 +135,8 @@ func (h *ItemHandler) Get(c *fiber.Ctx) error {
 var (
 	errItemUnavailable = errors.New("item is not available")
 	errOwnItem         = errors.New("cannot buy your own item")
+	errNotOwner        = errors.New("not your item")
+	errPriceChanged    = errors.New("the price has changed, please reload the page")
 )
 
 func (h *ItemHandler) Buy(c *fiber.Ctx) error {
@@ -143,6 +145,13 @@ func (h *ItemHandler) Buy(c *fiber.Ctx) error {
 	id, err := strconv.ParseUint(c.Params("id"), 10, 64)
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid item id"})
+	}
+
+	var req models.BuyItemRequest
+	if len(c.Body()) > 0 {
+		if err := c.BodyParser(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid request body"})
+		}
 	}
 
 	var item models.Item
@@ -157,6 +166,9 @@ func (h *ItemHandler) Buy(c *fiber.Ctx) error {
 		}
 		if item.SellerID == buyerID {
 			return errOwnItem
+		}
+		if req.Credits != nil && *req.Credits != item.Credits {
+			return errPriceChanged
 		}
 
 		users, err := services.LockUsers(tx, buyerID, item.SellerID)
@@ -180,6 +192,8 @@ func (h *ItemHandler) Buy(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "item not found"})
 	case errors.Is(err, errItemUnavailable), errors.Is(err, errOwnItem), errors.Is(err, services.ErrInsufficientCredits):
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	case errors.Is(err, errPriceChanged):
+		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
 	case err != nil:
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to complete purchase"})
 	}
@@ -191,11 +205,114 @@ func (h *ItemHandler) Buy(c *fiber.Ctx) error {
 	})
 }
 
+// lockOwnItem loads and locks an available item that belongs to the user.
+func lockOwnItem(tx *gorm.DB, item *models.Item, itemID uint64, userID uint) error {
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("status <> ?", models.StatusRemoved).First(item, itemID).Error; err != nil {
+		return err
+	}
+	if item.SellerID != userID {
+		return errNotOwner
+	}
+	if item.Status != models.StatusAvailable {
+		return errItemUnavailable
+	}
+	return nil
+}
+
+// ownItemError answers a failed change to the user's own item.
+func ownItemError(c *fiber.Ctx, err error) error {
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "item not found"})
+	case errors.Is(err, errNotOwner):
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": err.Error()})
+	case errors.Is(err, errItemUnavailable):
+		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": "a sold item can no longer be changed"})
+	default:
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to save changes"})
+	}
+}
+
+// Update changes an unsold item. The price follows its category and condition.
+func (h *ItemHandler) Update(c *fiber.Ctx) error {
+	userID := c.Locals("userID").(uint)
+	id, err := strconv.ParseUint(c.Params("id"), 10, 32)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid item id"})
+	}
+
+	var req models.CreateItemRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid request body"})
+	}
+	if err := validateItem(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	var item models.Item
+	err = database.DB.Transaction(func(tx *gorm.DB) error {
+		if err := lockOwnItem(tx, &item, id, userID); err != nil {
+			return err
+		}
+		return tx.Model(&item).Updates(map[string]any{
+			"title":       req.Title,
+			"description": req.Description,
+			"category":    req.Category,
+			"condition":   req.Condition,
+			"credits":     services.CalculateCredits(req.Category, req.Condition),
+			"city":        req.City,
+			"state":       req.State,
+			"zip_code":    req.ZipCode,
+		}).Error
+	})
+	if err != nil {
+		return ownItemError(c, err)
+	}
+
+	var updated models.Item
+	database.DB.Preload("Images").Preload("Seller").First(&updated, id)
+	return c.JSON(updated)
+}
+
+// Delete takes an unsold item down. The row is kept because conversations may
+// refer to it, but it is no longer shown and its photos are deleted.
+func (h *ItemHandler) Delete(c *fiber.Ctx) error {
+	userID := c.Locals("userID").(uint)
+	id, err := strconv.ParseUint(c.Params("id"), 10, 32)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid item id"})
+	}
+
+	var images []models.ItemImage
+	err = database.DB.Transaction(func(tx *gorm.DB) error {
+		var item models.Item
+		if err := lockOwnItem(tx, &item, id, userID); err != nil {
+			return err
+		}
+		if err := tx.Where("item_id = ?", id).Find(&images).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("item_id = ?", id).Delete(&models.ItemImage{}).Error; err != nil {
+			return err
+		}
+		return tx.Model(&item).Update("status", models.StatusRemoved).Error
+	})
+	if err != nil {
+		return ownItemError(c, err)
+	}
+	for _, img := range images {
+		removeImageFile(img)
+	}
+
+	return c.JSON(fiber.Map{"message": "item removed"})
+}
+
 func (h *ItemHandler) MyItems(c *fiber.Ctx) error {
 	userID := c.Locals("userID").(uint)
 
 	var items []models.Item
-	database.DB.Preload("Images").Where("seller_id = ?", userID).Order("created_at DESC").Find(&items)
+	database.DB.Preload("Images").Where("seller_id = ? AND status <> ?", userID, models.StatusRemoved).Order("created_at DESC").Find(&items)
 
 	return c.JSON(items)
 }

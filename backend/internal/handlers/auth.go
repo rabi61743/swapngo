@@ -41,6 +41,9 @@ func validateSignup(req *models.SignupRequest) error {
 	if addr, err := mail.ParseAddress(req.Email); err != nil || addr.Address != req.Email || len(req.Email) > 254 {
 		return errors.New("invalid email address")
 	}
+	if err := checkText("name", req.Name, maxNameLen); err != nil {
+		return err
+	}
 	if len(req.Password) < minPasswordLen {
 		return errors.New("password must be at least 8 characters")
 	}

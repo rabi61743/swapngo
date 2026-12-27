@@ -36,6 +36,9 @@ func (h *ChecklistHandler) Toggle(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil || req.Key == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "key is required"})
 	}
+	if err := checkText("key", req.Key, maxChecklistKey); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
 
 	var item models.ChecklistItem
 	result := database.DB.Where("user_id = ? AND key = ?", userID, req.Key).First(&item)
@@ -56,6 +59,15 @@ func (h *ChecklistHandler) BulkUpdate(c *fiber.Ctx) error {
 	var updates []models.ToggleChecklistRequest
 	if err := c.BodyParser(&updates); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid request body"})
+	}
+
+	if len(updates) > maxChecklistItems {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "too many checklist items"})
+	}
+	for _, u := range updates {
+		if err := checkText("key", u.Key, maxChecklistKey); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+		}
 	}
 
 	for _, u := range updates {

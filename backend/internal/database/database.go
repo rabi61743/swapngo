@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"fmt"
 	"log"
 
@@ -11,6 +12,15 @@ import (
 )
 
 var DB *gorm.DB
+
+// Ping reports whether the database can be reached.
+func Ping(ctx context.Context) error {
+	db, err := DB.DB()
+	if err != nil {
+		return err
+	}
+	return db.PingContext(ctx)
+}
 
 func Connect(cfg *config.Config) {
 	dsn := fmt.Sprintf(

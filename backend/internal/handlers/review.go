@@ -56,6 +56,9 @@ func (h *ReviewHandler) Create(c *fiber.Ctx) error {
 	if req.ItemID == 0 || req.Rating < 1 || req.Rating > 5 {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "item_id and rating (1-5) are required"})
 	}
+	if err := checkText("text", req.Text, maxReviewLen); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
 
 	var item models.Item
 	if result := database.DB.First(&item, req.ItemID); result.Error != nil {

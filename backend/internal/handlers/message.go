@@ -134,6 +134,9 @@ func (h *MessageHandler) SendMessage(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil || req.Text == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "text is required"})
 	}
+	if err := checkText("text", req.Text, maxMessageLen); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
 
 	msg := models.Message{
 		ConversationID: uint(convID),
@@ -161,6 +164,9 @@ func (h *MessageHandler) StartConversation(c *fiber.Ctx) error {
 	}
 	if req.RecipientID == 0 || req.Text == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "recipient_id and text are required"})
+	}
+	if err := checkText("text", req.Text, maxMessageLen); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 	}
 	if req.RecipientID == userID {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "cannot message yourself"})

@@ -18,6 +18,7 @@ const (
 	StatusAvailable ItemStatus = "available"
 	StatusSold      ItemStatus = "sold"
 	StatusReserved  ItemStatus = "reserved"
+	StatusRemoved   ItemStatus = "removed" // taken down by the seller
 )
 
 type Item struct {
@@ -44,6 +45,13 @@ type ItemImage struct {
 	URL    string `json:"url" gorm:"not null"`
 }
 
+// BuyItemRequest carries the price the buyer was shown, so that a price change
+// in the meantime is not charged silently.
+type BuyItemRequest struct {
+	Credits *float64 `json:"credits"`
+}
+
+// CreateItemRequest is used both to create and to update an item.
 type CreateItemRequest struct {
 	Title       string        `json:"title" validate:"required"`
 	Description string        `json:"description"`
