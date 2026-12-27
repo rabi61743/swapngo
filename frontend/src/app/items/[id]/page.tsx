@@ -2,6 +2,7 @@
 
 import { Suspense, useState, useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
@@ -122,6 +123,7 @@ function ItemDetail() {
   const [item, setItem] = useState<Item | null>(null);
   const [loading, setLoading] = useState(true);
   const [buying, setBuying] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [message, setMessage] = useState("");
   const [activeImg, setActiveImg] = useState(0);
   const [reviews, setReviews] = useState<ReviewData[]>([]);
@@ -154,14 +156,22 @@ function ItemDetail() {
 
   const handleBuy = async () => {
     if (!user) { router.push("/login"); return; }
+    if (!item) return;
     setBuying(true); setMessage("");
     try {
-      const data = await api.buyItem(id as string);
+      const data = await api.buyItem(id as string, item.credits);
       setMessage(data.message);
       await refreshUser();
       setItem((p) => (p ? { ...p, status: "sold" } : p));
     } catch (err) { setMessage(err instanceof Error ? err.message : "Failed"); }
     finally { setBuying(false); }
+  };
+
+  const handleRemove = async () => {
+    if (!window.confirm("Remove this listing? This can't be undone.")) return;
+    setRemoving(true); setMessage("");
+    try { await api.removeItem(id as string); router.push("/dashboard"); }
+    catch (err) { setMessage(err instanceof Error ? err.message : "Failed"); setRemoving(false); }
   };
 
   if (loading) return <div className="pt-12 max-w-[720px] mx-auto px-5 py-20 text-[13px] text-[#8c8378]">Loading...</div>;
@@ -245,6 +255,18 @@ function ItemDetail() {
                 className="w-full bg-[#1a1a1a] text-white py-3 rounded-xl text-[14px] font-medium hover:bg-[#333] disabled:opacity-40 transition-colors">
                 {buying ? "Processing..." : `Buy for ${item.credits} credits`}
               </button>
+            )}
+            {item.status === "available" && user?.id === item.seller_id && (
+              <div className="flex gap-2">
+                <Link href={`/items/${item.id}/edit`}
+                  className="flex-1 text-center bg-[#1a1a1a] text-white py-3 rounded-xl text-[14px] font-medium hover:bg-[#333] transition-colors">
+                  Edit
+                </Link>
+                <button onClick={handleRemove} disabled={removing}
+                  className="flex-1 border border-[#e0dbd5] text-[#d4552a] py-3 rounded-xl text-[14px] font-medium hover:bg-white disabled:opacity-40 transition-colors">
+                  {removing ? "Removing..." : "Remove"}
+                </button>
+              </div>
             )}
             {!user && item.status === "available" && (
               <button onClick={() => router.push("/login")}

@@ -1,9 +1,14 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -11,6 +16,7 @@ import (
 	"github.com/rabi61743/swapngo/backend/internal/config"
 	"github.com/rabi61743/swapngo/backend/internal/database"
 	"github.com/rabi61743/swapngo/backend/internal/models"
+	"gorm.io/gorm"
 )
 
 type UploadHandler struct {
@@ -21,66 +27,103 @@ func NewUploadHandler(cfg *config.Config) *UploadHandler {
 	return &UploadHandler{Config: cfg}
 }
 
-var allowedExts = map[string]bool{
-	".jpg": true, ".jpeg": true, ".png": true, ".webp": true,
+const (
+	maxImagesPerItem = 5
+	maxImageSize     = 5 * 1024 * 1024
+)
+
+// imageExts maps accepted content types to the extension files are stored with.
+var imageExts = map[string]string{
+	"image/jpeg": ".jpg",
+	"image/png":  ".png",
+	"image/webp": ".webp",
 }
+
+// imageExt inspects the file's contents, since the name and declared type come
+// from the client. It returns "" if the file is not an accepted image.
+func imageExt(file *multipart.FileHeader) string {
+	f, err := file.Open()
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+
+	head := make([]byte, 512)
+	n, err := io.ReadFull(f, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return ""
+	}
+	return imageExts[http.DetectContentType(head[:n])]
+}
+
+func removeImageFile(img models.ItemImage) {
+	if strings.HasPrefix(img.URL, "/uploads/") {
+		os.Remove(img.URL[1:])
+	}
+}
+
+var errTooManyImages = errors.New("max 5 images per item")
 
 func (h *UploadHandler) UploadItemImages(c *fiber.Ctx) error {
 	userID := c.Locals("userID").(uint)
-	itemID, err := c.ParamsInt("id")
+	itemID, err := strconv.ParseUint(c.Params("id"), 10, 32)
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid item id"})
-	}
-
-	var item models.Item
-	if result := database.DB.First(&item, itemID); result.Error != nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "item not found"})
-	}
-	if item.SellerID != userID {
-		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "not your item"})
 	}
 
 	form, err := c.MultipartForm()
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid form data"})
 	}
-
 	files := form.File["images"]
 	if len(files) == 0 {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "no images provided"})
 	}
-	if len(files) > 5 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "max 5 images per item"})
-	}
-
-	uploadDir := fmt.Sprintf("uploads/items/%d", itemID)
-	if err := os.MkdirAll(uploadDir, 0755); err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to create upload directory"})
-	}
 
 	var uploaded []models.ItemImage
-	for _, file := range files {
-		ext := strings.ToLower(filepath.Ext(file.Filename))
-		if !allowedExts[ext] {
-			continue
+	err = database.DB.Transaction(func(tx *gorm.DB) error {
+		// The lock also keeps parallel uploads from exceeding the limit.
+		var item models.Item
+		if err := lockOwnItem(tx, &item, itemID, userID); err != nil {
+			return err
 		}
-		if file.Size > 5*1024*1024 {
-			continue
+		var existing int64
+		if err := tx.Model(&models.ItemImage{}).Where("item_id = ?", itemID).Count(&existing).Error; err != nil {
+			return err
 		}
-
-		filename := fmt.Sprintf("%d%s", time.Now().UnixNano(), ext)
-		savePath := filepath.Join(uploadDir, filename)
-
-		if err := c.SaveFile(file, savePath); err != nil {
-			continue
+		if int(existing)+len(files) > maxImagesPerItem {
+			return errTooManyImages
 		}
 
-		img := models.ItemImage{
-			ItemID: uint(itemID),
-			URL:    "/" + savePath,
+		uploadDir := fmt.Sprintf("uploads/items/%d", itemID)
+		if err := os.MkdirAll(uploadDir, 0755); err != nil {
+			return err
 		}
-		database.DB.Create(&img)
-		uploaded = append(uploaded, img)
+		for _, file := range files {
+			ext := imageExt(file)
+			if ext == "" || file.Size > maxImageSize {
+				continue
+			}
+			savePath := filepath.Join(uploadDir, fmt.Sprintf("%d%s", time.Now().UnixNano(), ext))
+			if err := c.SaveFile(file, savePath); err != nil {
+				return err
+			}
+			img := models.ItemImage{ItemID: uint(itemID), URL: "/" + savePath}
+			uploaded = append(uploaded, img)
+			if err := tx.Create(&uploaded[len(uploaded)-1]).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		for _, img := range uploaded {
+			removeImageFile(img)
+		}
+		if errors.Is(err, errTooManyImages) {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+		}
+		return ownItemError(c, err)
 	}
 
 	if len(uploaded) == 0 {
@@ -111,10 +154,10 @@ func (h *UploadHandler) DeleteImage(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "not your item"})
 	}
 
-	if strings.HasPrefix(img.URL, "/uploads/") {
-		os.Remove(img.URL[1:])
+	if err := database.DB.Delete(&img).Error; err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to delete image"})
 	}
-	database.DB.Delete(&img)
+	removeImageFile(img)
 
 	return c.JSON(fiber.Map{"message": "image deleted"})
 }

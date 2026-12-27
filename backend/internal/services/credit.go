@@ -22,6 +22,16 @@ var basePrices = map[string]float64{
 	"other":       25,
 }
 
+func ValidCategory(category string) bool {
+	_, ok := basePrices[category]
+	return ok
+}
+
+func ValidCondition(condition models.ItemCondition) bool {
+	_, ok := conditionMultipliers[condition]
+	return ok
+}
+
 func CalculateCredits(category string, condition models.ItemCondition) float64 {
 	base, ok := basePrices[category]
 	if !ok {

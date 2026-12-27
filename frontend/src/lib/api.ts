@@ -51,7 +51,21 @@ export const api = {
     zip_code: string;
   }) => request("/items", { method: "POST", body: JSON.stringify(body) }),
 
-  buyItem: (id: string) => request(`/items/${id}/buy`, { method: "POST" }),
+  updateItem: (id: string, body: {
+    title: string;
+    description: string;
+    category: string;
+    condition: string;
+    city: string;
+    state: string;
+    zip_code: string;
+  }) => request(`/items/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+
+  removeItem: (id: string) => request(`/items/${id}`, { method: "DELETE" }),
+
+  // credits is the price shown to the buyer; the API refuses if it has changed.
+  buyItem: (id: string, credits: number) =>
+    request(`/items/${id}/buy`, { method: "POST", body: JSON.stringify({ credits }) }),
 
   myItems: () => request("/my/items"),
 
